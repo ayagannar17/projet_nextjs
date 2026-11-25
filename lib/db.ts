@@ -1,12 +1,6 @@
 
 import mongoose from "mongoose";
 
-const MONGODB_URI: string = process.env.MONGODB_URI || "";
-
-if (!MONGODB_URI) {
-  throw new Error("Please define MONGODB_URI in .env.local");
-}
-
 const globalForMongoose = globalThis as typeof globalThis & {
   mongoose?: {
     conn: typeof mongoose | null;
@@ -22,12 +16,18 @@ const cached = globalForMongoose.mongoose ?? {
 globalForMongoose.mongoose = cached;
 
 async function connectDB(): Promise<typeof mongoose> {
+  const mongodbUri = process.env.MONGODB_URI;
+
+  if (!mongodbUri) {
+    throw new Error("Please define MONGODB_URI in .env.local");
+  }
+
   if (cached.conn) {
     return cached.conn;
   }
 
   if (!cached.promise) {
-    cached.promise = mongoose.connect(MONGODB_URI, {
+    cached.promise = mongoose.connect(mongodbUri, {
       bufferCommands: false,
     });
   }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
+import connectDB from "@/lib/db";
+import User from "@/models/User";
 
 export async function POST(req: Request) {
   try {
@@ -49,9 +49,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const existingUser = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-    });
+    await connectDB();
+    const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
       return NextResponse.json(
@@ -62,19 +61,17 @@ export async function POST(req: Request) {
 
     const hashedPassword = await bcrypt.hash(normalizedPassword, 10);
 
-    const user = await prisma.user.create({
-      data: {
-        name: normalizedName,
-        email: normalizedEmail,
-        password: hashedPassword,
-      },
+    const user = await User.create({
+      name: normalizedName,
+      email: normalizedEmail,
+      password: hashedPassword,
     });
 
     return NextResponse.json(
       {
         message: "User created successfully",
         user: {
-          id: user.id,
+          id: user._id.toString(),
           name: user.name,
           email: user.email,
         },
@@ -83,20 +80,14 @@ export async function POST(req: Request) {
     );
   } catch (error) {
     if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
     ) {
       return NextResponse.json(
         { message: "User already exists" },
         { status: 409 }
-      );
-    }
-
-    if (error instanceof Prisma.PrismaClientInitializationError) {
-      console.error("Registration database connection error:", error);
-      return NextResponse.json(
-        { message: "Database connection unavailable" },
-        { status: 503 }
       );
     }
 
