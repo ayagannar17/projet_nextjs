@@ -14,6 +14,7 @@ type DashboardStatistics = {
   };
   vehicles: {
     total: number;
+    pending: number;
     visible: number;
     hidden: number;
     newLast30Days: number;
@@ -186,7 +187,7 @@ export default function AdminStatistics() {
             <MetricCard
               label="Annonces"
               value={formatNumber(statistics.vehicles.total)}
-              detail={`${formatNumber(statistics.vehicles.visible)} visibles · ${formatNumber(statistics.vehicles.hidden)} masquées`}
+              detail={`${formatNumber(statistics.vehicles.pending)} en attente · ${formatNumber(statistics.vehicles.visible)} visibles · ${formatNumber(statistics.vehicles.hidden)} masquées`}
             />
             <MetricCard
               label="Réclamations"

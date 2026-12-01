@@ -26,7 +26,7 @@ export async function GET(_request: Request, context: RouteContext) {
     await connectDB();
     const vehicleExists = await Vehicle.exists({
       _id: id,
-      moderationStatus: { $ne: "hidden" },
+      moderationStatus: { $nin: ["hidden", "pending"] },
     });
     if (!vehicleExists) {
       return NextResponse.json(
@@ -132,7 +132,7 @@ export async function POST(request: Request, context: RouteContext) {
     await connectDB();
     const vehicle = await Vehicle.findOne({
       _id: id,
-      moderationStatus: { $ne: "hidden" },
+      moderationStatus: { $nin: ["hidden", "pending"] },
     })
       .select("sellerEmail")
       .lean();

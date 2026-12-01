@@ -1,4 +1,8 @@
-export const vehicleModerationStatuses = ["visible", "hidden"] as const;
+export const vehicleModerationStatuses = [
+  "pending",
+  "visible",
+  "hidden",
+] as const;
 
 export type VehicleModerationStatus =
   (typeof vehicleModerationStatuses)[number];

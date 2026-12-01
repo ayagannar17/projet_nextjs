@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { getAuthenticatedUserEmail } from "@/lib/session";
 import { getTunisiaToday, parseDateOnly } from "@/lib/tunisia-dates";
+import { isVehicleEligibleForRental } from "@/lib/vehicle-validation";
 import RentalRequest, {
   type RentalRequestStatus,
 } from "@/models/RentalRequest";
@@ -137,7 +138,7 @@ export async function POST(request: Request) {
     await connectDB();
     const vehicle = await Vehicle.findOne({
       _id: vehicleId,
-      moderationStatus: { $ne: "hidden" },
+      moderationStatus: { $nin: ["hidden", "pending"] },
       listingType: { $in: ["rent", "sale_and_rent"] },
       dailyRentalPrice: { $gt: 0 },
     }).lean();
@@ -146,6 +147,15 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { message: "Cette annonce n’est pas disponible à la location." },
         { status: 404 },
+      );
+    }
+    if (!isVehicleEligibleForRental(vehicle.year)) {
+      return NextResponse.json(
+        {
+          message:
+            "La location est réservée aux véhicules âgés de cinq ans ou moins. Cette annonce est uniquement disponible à la vente.",
+        },
+        { status: 409 },
       );
     }
     if (vehicle.sellerEmail === renterEmail) {
@@ -287,7 +297,6 @@ export async function PATCH(request: Request) {
         {
           _id: rentalRequest.vehicleId,
           sellerEmail,
-          listingType: { $in: ["rent", "sale_and_rent"] },
           rentalReservations: {
             $not: {
               $elemMatch: {

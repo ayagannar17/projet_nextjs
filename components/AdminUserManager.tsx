@@ -5,8 +5,12 @@ import Link from "next/link";
 import {
   ArrowPathIcon,
   MagnifyingGlassIcon,
+  PencilSquareIcon,
+  PlusIcon,
   ShieldCheckIcon,
+  TrashIcon,
   UserCircleIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { isUserStatus, type UserStatus } from "@/lib/user-status";
 
@@ -14,6 +18,8 @@ type AdminUser = {
   id: string;
   name: string;
   email: string;
+  phone: string;
+  city: string;
   createdAt: string;
   status: UserStatus;
   isAdmin: boolean;
@@ -32,6 +38,20 @@ export default function AdminUserManager() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createFormOpen, setCreateFormOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
+  const [createForm, setCreateForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+  });
+  const [editForm, setEditForm] = useState({
+    name: "",
+    phone: "",
+    city: "",
+  });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -135,6 +155,152 @@ export default function AdminUserManager() {
     }
   };
 
+  const createUser = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setCreating(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(createForm),
+      });
+      const result: AdminUser | { message?: string } = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          !("id" in result) && result.message
+            ? result.message
+            : "Impossible de créer ce compte.",
+        );
+      }
+      if (!("id" in result) || !result.id) {
+        throw new Error("La réponse de création du compte est invalide.");
+      }
+      setUsers((current) => [result, ...current]);
+      setCreateForm({ name: "", email: "", password: "" });
+      setCreateFormOpen(false);
+      setNotice(`Le compte de ${result.name} a été créé.`);
+    } catch (createError) {
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : "Impossible de créer ce compte.",
+      );
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const beginEditing = (user: AdminUser) => {
+    setEditingUser(user);
+    setEditForm({
+      name: user.name,
+      phone: user.phone,
+      city: user.city,
+    });
+    setError(null);
+    setNotice(null);
+  };
+
+  const saveUser = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingUser) return;
+
+    setSavingId(editingUser.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/admin/users/${editingUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editForm),
+      });
+      const result: {
+        id?: string;
+        name?: string;
+        phone?: string;
+        city?: string;
+        message?: string;
+      } = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Impossible de modifier ce compte.");
+      }
+      if (
+        result.id !== editingUser.id ||
+        typeof result.name !== "string" ||
+        typeof result.phone !== "string" ||
+        typeof result.city !== "string"
+      ) {
+        throw new Error("La réponse de modification du compte est invalide.");
+      }
+      const updatedName = result.name;
+      const updatedPhone = result.phone;
+      const updatedCity = result.city;
+
+      setUsers((current) =>
+        current.map((user) =>
+          user.id === editingUser.id
+            ? {
+                ...user,
+                name: updatedName,
+                phone: updatedPhone,
+                city: updatedCity,
+              }
+            : user,
+        ),
+      );
+      setNotice(`Le compte de ${updatedName} a été modifié.`);
+      setEditingUser(null);
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : "Impossible de modifier ce compte.",
+      );
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const deleteUser = async (user: AdminUser) => {
+    if (
+      !window.confirm(
+        `Supprimer définitivement le compte de ${user.name} (${user.email}) ? Les comptes ayant des annonces ou des locations associées ne peuvent pas être supprimés.`,
+      )
+    ) {
+      return;
+    }
+
+    setDeletingId(user.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/admin/users/${user.id}`, {
+        method: "DELETE",
+      });
+      const result: { id?: string; message?: string } = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Impossible de supprimer ce compte.");
+      }
+      if (result.id !== user.id) {
+        throw new Error("La réponse de suppression du compte est invalide.");
+      }
+
+      setUsers((current) => current.filter((item) => item.id !== user.id));
+      setNotice(`Le compte de ${user.name} a été supprimé.`);
+      if (editingUser?.id === user.id) setEditingUser(null);
+    } catch (deleteError) {
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Impossible de supprimer ce compte.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-12 lg:px-10">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -144,11 +310,26 @@ export default function AdminUserManager() {
             Gestion des utilisateurs
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-[#66736d]">
-            Consultez les comptes et suspendez ou réactivez l’accès à la
-            plateforme. Les comptes administrateurs sont protégés.
+            Créez et modifiez les comptes utilisateurs, puis suspendez ou
+            réactivez leur accès à la plateforme. La suppression est
+            impossible tant que des annonces ou locations sont associées.
+            Les comptes administrateurs sont protégés.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCreateFormOpen((open) => !open);
+              setEditingUser(null);
+              setError(null);
+              setNotice(null);
+            }}
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#dce3dc] bg-white px-4 text-sm font-semibold text-[#965d72] transition hover:bg-[#f1f5f0]"
+          >
+            <PlusIcon className="h-4 w-4" />
+            Créer un compte
+          </button>
           <Link
             href="/admin/annonces"
             className="inline-flex h-11 items-center rounded-xl border border-[#dce3dc] bg-white px-4 text-sm font-semibold text-[#965d72] transition hover:bg-[#f1f5f0]"
@@ -195,6 +376,143 @@ export default function AdminUserManager() {
         >
           {notice}
         </p>
+      )}
+
+      {createFormOpen && (
+        <form
+          onSubmit={createUser}
+          className="mb-5 rounded-2xl border border-[#e7ebe7] bg-white p-5"
+        >
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-semibold text-[#17231f]">
+              Créer un compte utilisateur
+            </h2>
+            <button
+              type="button"
+              onClick={() => setCreateFormOpen(false)}
+              className="rounded-lg p-2 text-[#66736d] hover:bg-[#f1f5f0]"
+              aria-label="Fermer le formulaire"
+            >
+              <XMarkIcon className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-sm font-medium text-[#52615a]">
+              Nom
+              <input
+                required
+                maxLength={80}
+                value={createForm.name}
+                onChange={(event) =>
+                  setCreateForm((form) => ({ ...form, name: event.target.value }))
+                }
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#dce3dc] bg-[#fbfcfa] px-3.5 text-sm text-[#17231f] outline-none focus:border-[#9e5e73]"
+              />
+            </label>
+            <label className="text-sm font-medium text-[#52615a]">
+              Adresse e-mail
+              <input
+                required
+                type="email"
+                value={createForm.email}
+                onChange={(event) =>
+                  setCreateForm((form) => ({ ...form, email: event.target.value }))
+                }
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#dce3dc] bg-[#fbfcfa] px-3.5 text-sm text-[#17231f] outline-none focus:border-[#9e5e73]"
+              />
+            </label>
+            <label className="text-sm font-medium text-[#52615a]">
+              Mot de passe initial
+              <input
+                required
+                type="password"
+                minLength={6}
+                autoComplete="new-password"
+                value={createForm.password}
+                onChange={(event) =>
+                  setCreateForm((form) => ({
+                    ...form,
+                    password: event.target.value,
+                  }))
+                }
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#dce3dc] bg-[#fbfcfa] px-3.5 text-sm text-[#17231f] outline-none focus:border-[#9e5e73]"
+              />
+            </label>
+          </div>
+          <p className="mt-3 text-xs text-[#66736d]">
+            Le compte est créé comme utilisateur standard. Communiquez son mot
+            de passe initial de façon sécurisée.
+          </p>
+          <button
+            type="submit"
+            disabled={creating}
+            className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#965d72] px-4 text-sm font-semibold text-white transition hover:bg-[#754354] disabled:opacity-60"
+          >
+            {creating ? "Création..." : "Créer le compte"}
+          </button>
+        </form>
+      )}
+
+      {editingUser && (
+        <form
+          onSubmit={saveUser}
+          className="mb-5 rounded-2xl border border-[#e7ebe7] bg-white p-5"
+        >
+          <h2 className="mb-4 font-semibold text-[#17231f]">
+            Modifier le compte de {editingUser.name}
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-sm font-medium text-[#52615a]">
+              Nom
+              <input
+                required
+                maxLength={80}
+                value={editForm.name}
+                onChange={(event) =>
+                  setEditForm((form) => ({ ...form, name: event.target.value }))
+                }
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#dce3dc] bg-[#fbfcfa] px-3.5 text-sm text-[#17231f] outline-none focus:border-[#9e5e73]"
+              />
+            </label>
+            <label className="text-sm font-medium text-[#52615a]">
+              Téléphone
+              <input
+                value={editForm.phone}
+                onChange={(event) =>
+                  setEditForm((form) => ({ ...form, phone: event.target.value }))
+                }
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#dce3dc] bg-[#fbfcfa] px-3.5 text-sm text-[#17231f] outline-none focus:border-[#9e5e73]"
+              />
+            </label>
+            <label className="text-sm font-medium text-[#52615a]">
+              Ville
+              <input
+                maxLength={80}
+                value={editForm.city}
+                onChange={(event) =>
+                  setEditForm((form) => ({ ...form, city: event.target.value }))
+                }
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#dce3dc] bg-[#fbfcfa] px-3.5 text-sm text-[#17231f] outline-none focus:border-[#9e5e73]"
+              />
+            </label>
+          </div>
+          <div className="mt-4 flex gap-2">
+            <button
+              type="submit"
+              disabled={savingId === editingUser.id}
+              className="inline-flex h-10 items-center rounded-xl bg-[#965d72] px-4 text-sm font-semibold text-white transition hover:bg-[#754354] disabled:opacity-60"
+            >
+              {savingId === editingUser.id ? "Enregistrement..." : "Enregistrer"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingUser(null)}
+              className="inline-flex h-10 items-center rounded-xl border border-[#dce3dc] px-4 text-sm font-semibold text-[#52615a]"
+            >
+              Annuler
+            </button>
+          </div>
+        </form>
       )}
 
       <section className="mb-5 grid gap-3 rounded-2xl border border-[#e7ebe7] bg-white p-4 sm:grid-cols-[1fr_auto]">
@@ -275,6 +593,11 @@ export default function AdminUserManager() {
                     <p className="mt-1 break-all text-sm text-[#66736d]">
                       {user.email}
                     </p>
+                    {(user.phone || user.city) && (
+                      <p className="mt-1 text-xs text-[#89948e]">
+                        {[user.phone, user.city].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-[#89948e]">
                       Inscrit le{" "}
                       {new Intl.DateTimeFormat("fr-FR").format(
@@ -299,22 +622,45 @@ export default function AdminUserManager() {
                       Compte protégé
                     </span>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => void changeStatus(user)}
-                      disabled={savingId === user.id}
-                      className={`min-h-10 rounded-xl border px-3.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                        user.status === "active"
-                          ? "border-[#f0cdbb] text-[#9a4f23] hover:bg-[#fff7f2]"
-                          : "border-[#e5c7d1] text-[#805064] hover:bg-[#fcf3f6]"
-                      }`}
-                    >
-                      {savingId === user.id
-                        ? "Mise à jour..."
-                        : user.status === "active"
-                          ? "Suspendre"
-                          : "Réactiver"}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => beginEditing(user)}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#dce3dc] px-3.5 text-sm font-semibold text-[#805064] transition hover:bg-[#fcf3f6]"
+                      >
+                        <PencilSquareIcon className="h-4 w-4" />
+                        Modifier
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void changeStatus(user)}
+                        disabled={
+                          savingId === user.id || deletingId === user.id
+                        }
+                        className={`min-h-10 rounded-xl border px-3.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                          user.status === "active"
+                            ? "border-[#f0cdbb] text-[#9a4f23] hover:bg-[#fff7f2]"
+                            : "border-[#e5c7d1] text-[#805064] hover:bg-[#fcf3f6]"
+                        }`}
+                      >
+                        {savingId === user.id
+                          ? "Mise à jour..."
+                          : user.status === "active"
+                            ? "Suspendre"
+                            : "Réactiver"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteUser(user)}
+                        disabled={
+                          savingId === user.id || deletingId === user.id
+                        }
+                        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-red-200 px-3.5 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <TrashIcon className="h-4 w-4" />
+                        {deletingId === user.id ? "Suppression..." : "Supprimer"}
+                      </button>
+                    </>
                   )}
                 </div>
               </li>

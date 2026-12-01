@@ -81,7 +81,7 @@ const VehicleSchema = new Schema<VehicleRecord>(
     moderationStatus: {
       type: String,
       enum: vehicleModerationStatuses,
-      default: "visible",
+      default: "pending",
       required: true,
     },
   },
@@ -98,12 +98,20 @@ VehicleSchema.index(
 );
 
 const cachedVehicleModel = mongoose.models.Vehicle;
+const cachedModerationStatusPath =
+  cachedVehicleModel?.schema.path("moderationStatus");
+const cachedModerationStatusEnum = cachedModerationStatusPath?.options.enum;
+const cachedModerationSupportsPending =
+  cachedModerationStatusPath?.options.default === "pending" &&
+  Array.isArray(cachedModerationStatusEnum) &&
+  cachedModerationStatusEnum.includes("pending");
 if (
   cachedVehicleModel &&
   (!cachedVehicleModel.schema.path("demoKey") ||
     !cachedVehicleModel.schema.path("listingType") ||
     !cachedVehicleModel.schema.path("dailyRentalPrice") ||
-    !cachedVehicleModel.schema.path("rentalReservations"))
+  !cachedVehicleModel.schema.path("rentalReservations") ||
+  !cachedModerationSupportsPending)
 ) {
   // Next.js dev reload can retain a model compiled against the older schema.
   mongoose.deleteModel("Vehicle");

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { parseVehicleInput } from "@/lib/vehicle-validation";
+import {
+  getEffectiveVehicleOffer,
+  parseVehicleInput,
+} from "@/lib/vehicle-validation";
 import { isVehicleModerationStatus } from "@/lib/vehicle-moderation";
 import { getAuthenticatedUserEmail } from "@/lib/session";
 import Vehicle from "@/models/Vehicle";
@@ -28,9 +31,8 @@ export async function GET() {
       vehicles.map(({ _id, ...vehicle }) => ({
         ...vehicle,
         id: _id.toString(),
-        listingType: vehicle.listingType ?? "sale",
+        ...getEffectiveVehicleOffer(vehicle),
         price: vehicle.price ?? null,
-        dailyRentalPrice: vehicle.dailyRentalPrice ?? null,
         moderationStatus: isVehicleModerationStatus(vehicle.moderationStatus)
           ? vehicle.moderationStatus
           : "visible",
@@ -75,12 +77,14 @@ export async function POST(request: Request) {
     const vehicle = await Vehicle.create({
       ...result.data,
       sellerEmail,
+      moderationStatus: "pending",
     });
 
     return NextResponse.json(
       {
         id: vehicle._id.toString(),
         ...result.data,
+        moderationStatus: vehicle.moderationStatus,
         createdAt: vehicle.createdAt,
       },
       { status: 201 },

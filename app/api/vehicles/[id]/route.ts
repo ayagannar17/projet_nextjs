@@ -2,8 +2,12 @@ import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { getAuthenticatedUserEmail } from "@/lib/session";
-import { parseVehicleInput } from "@/lib/vehicle-validation";
+import {
+  isVehicleEligibleForRental,
+  parseVehicleInput,
+} from "@/lib/vehicle-validation";
 import { getTunisiaToday } from "@/lib/tunisia-dates";
+import { isVehicleModerationStatus } from "@/lib/vehicle-moderation";
 import Vehicle from "@/models/Vehicle";
 
 export const runtime = "nodejs";
@@ -52,7 +56,10 @@ export async function PATCH(request: Request, context: RouteContext) {
         { status: 500 },
       );
     }
-    if (result.data.listingType === "sale") {
+    if (
+      result.data.listingType === "sale" &&
+      isVehicleEligibleForRental(result.data.year)
+    ) {
       const hasActiveRental = await Vehicle.exists({
         _id: id,
         sellerEmail,
@@ -72,7 +79,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     const vehicle = await Vehicle.findOneAndUpdate(
       { _id: id, sellerEmail },
-      result.data,
+      { ...result.data, moderationStatus: "pending" },
       { new: true, runValidators: true },
     ).select("-sellerEmail");
 
@@ -97,6 +104,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       location: vehicle.location,
       description: vehicle.description,
       imageUrl: vehicle.imageUrl ?? "",
+      moderationStatus: isVehicleModerationStatus(vehicle.moderationStatus)
+        ? vehicle.moderationStatus
+        : "pending",
       createdAt: vehicle.createdAt,
     });
   } catch (error) {

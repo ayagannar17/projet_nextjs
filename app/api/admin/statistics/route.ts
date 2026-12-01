@@ -20,6 +20,7 @@ type UserStatistics = {
 
 type VehicleStatistics = {
   total: CountBucket;
+  pending: CountBucket;
   visible: CountBucket;
   hidden: CountBucket;
   newLast30Days: CountBucket;
@@ -81,8 +82,16 @@ export async function GET() {
           {
             $facet: {
               total: [{ $count: "count" }],
+              pending: [
+                { $match: { moderationStatus: "pending" } },
+                { $count: "count" },
+              ],
               visible: [
-                { $match: { moderationStatus: { $ne: "hidden" } } },
+                {
+                  $match: {
+                    moderationStatus: { $nin: ["hidden", "pending"] },
+                  },
+                },
                 { $count: "count" },
               ],
               hidden: [
@@ -94,11 +103,19 @@ export async function GET() {
                 { $count: "count" },
               ],
               averageVisiblePrice: [
-                { $match: { moderationStatus: { $ne: "hidden" } } },
+                {
+                  $match: {
+                    moderationStatus: { $nin: ["hidden", "pending"] },
+                  },
+                },
                 { $group: { _id: null, average: { $avg: "$price" } } },
               ],
               topMakes: [
-                { $match: { moderationStatus: { $ne: "hidden" } } },
+                {
+                  $match: {
+                    moderationStatus: { $nin: ["hidden", "pending"] },
+                  },
+                },
                 { $group: { _id: "$make", count: { $sum: 1 } } },
                 { $sort: { count: -1, _id: 1 } },
                 { $limit: 5 },
@@ -157,6 +174,7 @@ export async function GET() {
       },
       vehicles: {
         total: count(vehicles.total),
+        pending: count(vehicles.pending),
         visible: count(vehicles.visible),
         hidden: count(vehicles.hidden),
         newLast30Days: count(vehicles.newLast30Days),

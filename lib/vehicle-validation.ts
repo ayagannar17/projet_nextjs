@@ -7,6 +7,7 @@ export const vehicleFuels = [
 
 export const vehicleTransmissions = ["Manuelle", "Automatique"] as const;
 export const vehicleListingTypes = ["sale", "rent", "sale_and_rent"] as const;
+export const MAX_RENTAL_VEHICLE_AGE_YEARS = 5;
 
 export type VehicleInput = {
   make: string;
@@ -26,6 +27,32 @@ export type VehicleInput = {
 type VehicleInputResult =
   | { success: true; data: VehicleInput }
   | { success: false; message: string };
+
+export function getMinimumRentalYear(currentYear = new Date().getFullYear()) {
+  return currentYear - MAX_RENTAL_VEHICLE_AGE_YEARS;
+}
+
+export function isVehicleEligibleForRental(
+  year: number,
+  currentYear = new Date().getFullYear(),
+) {
+  return Number.isInteger(year) && year >= getMinimumRentalYear(currentYear);
+}
+
+export function getEffectiveVehicleOffer(vehicle: {
+  year: number;
+  listingType?: VehicleInput["listingType"] | null;
+  dailyRentalPrice?: number | null;
+}) {
+  if (!isVehicleEligibleForRental(vehicle.year)) {
+    return { listingType: "sale" as const, dailyRentalPrice: null };
+  }
+
+  return {
+    listingType: vehicle.listingType ?? "sale",
+    dailyRentalPrice: vehicle.dailyRentalPrice ?? null,
+  };
+}
 
 function isVehicleFuel(value: unknown): value is VehicleInput["fuel"] {
   return (
@@ -68,23 +95,19 @@ export function parseVehicleInput(input: unknown): VehicleInputResult {
     typeof body.imageUrl === "string" ? body.imageUrl.trim() : "";
   const year = Number(body.year);
   const mileage = Number(body.mileage);
-  const listingType =
+  let listingType =
     body.listingType === undefined
       ? "sale"
       : isVehicleListingType(body.listingType)
         ? body.listingType
         : null;
-  const includesSale =
-    listingType === "sale" || listingType === "sale_and_rent";
-  const includesRental =
-    listingType === "rent" || listingType === "sale_and_rent";
   const rawPrice = body.price;
   const rawDailyRentalPrice = body.dailyRentalPrice;
   const price =
     rawPrice === "" || rawPrice === null || rawPrice === undefined
       ? null
       : Number(rawPrice);
-  const dailyRentalPrice =
+  let dailyRentalPrice =
     rawDailyRentalPrice === "" ||
     rawDailyRentalPrice === null ||
     rawDailyRentalPrice === undefined
@@ -110,6 +133,29 @@ export function parseVehicleInput(input: unknown): VehicleInputResult {
   ) {
     return { success: false, message: "L’année du véhicule est invalide." };
   }
+  if (
+    listingType === "rent" &&
+    !isVehicleEligibleForRental(year) &&
+    price === null
+  ) {
+    return {
+      success: false,
+      message:
+        "Ce véhicule a plus de cinq ans : indiquez un prix de vente pour le publier uniquement à la vente.",
+    };
+  }
+  if (
+    listingType &&
+    listingType !== "sale" &&
+    !isVehicleEligibleForRental(year)
+  ) {
+    listingType = "sale";
+    dailyRentalPrice = null;
+  }
+  const includesSale =
+    listingType === "sale" || listingType === "sale_and_rent";
+  const includesRental =
+    listingType === "rent" || listingType === "sale_and_rent";
   if (!Number.isInteger(mileage) || mileage < 0 || mileage > 1_000_000) {
     return { success: false, message: "Le kilométrage est invalide." };
   }

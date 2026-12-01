@@ -123,4 +123,74 @@ export const vehiclePhotoCredits: VehiclePhotoCredit[] = [
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
   },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/3/37/Peugeot_208_II_1.2_PureTech_100_%282023%29_%2853507571275%29.jpg",
+    vehicle: "Photo d’illustration : Peugeot 208 II",
+    author: "Charles / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Peugeot_208_II_1.2_PureTech_100_(2023)_(53507571275).jpg",
+    license: "CC BY 2.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/4/4c/2024_Renault_Clio_1.6_E-Tech_espirit_Alpine_at_Renault_Manchester_01.jpg",
+    vehicle: "Photo d’illustration : Renault Clio V",
+    author: "MoCars / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:2024_Renault_Clio_1.6_E-Tech_espirit_Alpine_at_Renault_Manchester_01.jpg",
+    license: "CC0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/8/82/Hyundai_i20_%28BC3%29_Facelift_Auto_Zuerich_2023_1X7A0968.jpg",
+    vehicle: "Photo d’illustration : Hyundai i20",
+    author: "Alexander Migl / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Hyundai_i20_(BC3)_Facelift_Auto_Zuerich_2023_1X7A0968.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/5/5e/Kia_Picanto_car_in_Israel%2C_January_2024_02.jpg",
+    vehicle: "Photo d’illustration : Kia Picanto",
+    author: "Chenspec / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Kia_Picanto_car_in_Israel,_January_2024_02.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/4/42/2023_Dacia_Duster_1X7A6302.jpg",
+    vehicle: "Photo d’illustration : Dacia Duster",
+    author: "Alexander Migl / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:2023_Dacia_Duster_1X7A6302.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/e/e7/Volkswagen_T-Roc_%282021%29_1X7A0330.jpg",
+    vehicle: "Photo d’illustration : Volkswagen T-Roc",
+    author: "Alexander Migl / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Volkswagen_T-Roc_(2021)_1X7A0330.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/5/5a/Toyota_Yaris_Cross_Hybrid_1X7A6352.jpg",
+    vehicle: "Photo d’illustration : Toyota Yaris Cross Hybrid",
+    author: "Alexander Migl / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Toyota_Yaris_Cross_Hybrid_1X7A6352.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
 ];

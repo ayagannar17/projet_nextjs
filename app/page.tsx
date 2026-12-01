@@ -230,7 +230,7 @@ export default function Home() {
           throw new Error("Les informations de pagination sont invalides.");
         }
 
-        const useDemoCatalog = catalogCount === 0;
+        const useDemoCatalog = realCatalogCount === 0;
         setCatalog(
           useDemoCatalog
             ? vehicles

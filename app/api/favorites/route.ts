@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { getAuthenticatedUserEmail } from "@/lib/session";
 import Favorite from "@/models/Favorite";
+import { getEffectiveVehicleOffer } from "@/lib/vehicle-validation";
 import Vehicle from "@/models/Vehicle";
 import { retiredDemoKeys } from "@/lib/demo-vehicles";
 
@@ -25,7 +26,7 @@ export async function GET() {
       .lean();
     const vehicles = await Vehicle.find({
       _id: { $in: favorites.map((favorite) => favorite.vehicleId) },
-      moderationStatus: { $ne: "hidden" },
+      moderationStatus: { $nin: ["hidden", "pending"] },
       demoKey: { $nin: [...retiredDemoKeys] },
     })
       .select(
@@ -50,9 +51,8 @@ export async function GET() {
             mileage: vehicle.mileage,
             fuel: vehicle.fuel,
             transmission: vehicle.transmission,
-            listingType: vehicle.listingType ?? "sale",
+            ...getEffectiveVehicleOffer(vehicle),
             price: vehicle.price ?? null,
-            dailyRentalPrice: vehicle.dailyRentalPrice ?? null,
             location: vehicle.location,
             description: vehicle.description,
             imageUrl: vehicle.imageUrl ?? "",
@@ -112,7 +112,7 @@ export async function POST(request: Request) {
     await connectDB();
     const vehicleExists = await Vehicle.exists({
       _id: vehicleId,
-      moderationStatus: { $ne: "hidden" },
+      moderationStatus: { $nin: ["hidden", "pending"] },
     });
 
     if (!vehicleExists) {

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { MAX_COMPARED_VEHICLES } from "@/lib/vehicle-comparison";
 import {
+  getEffectiveVehicleOffer,
+  getMinimumRentalYear,
   vehicleFuels,
   vehicleTransmissions,
 } from "@/lib/vehicle-validation";
@@ -20,7 +22,7 @@ export const runtime = "nodejs";
 
 type PublicVehicleFilter = {
   _id?: { $in?: string[]; $nin?: string[] };
-  moderationStatus: { $ne: "hidden" };
+  moderationStatus: { $nin: ("hidden" | "pending")[] };
   make?: RegExp;
   fuel?: (typeof vehicleFuels)[number];
   transmission?: (typeof vehicleTransmissions)[number];
@@ -36,11 +38,15 @@ type PublicVehicleFilter = {
             | "sale_and_rent"
             | { $exists: false };
         }
+      | {
+          listingType: "rent";
+          year: { $lt: number };
+        }
     )[];
   }[];
   price?: { $gte?: number; $lte?: number };
   dailyRentalPrice?: { $gte?: number; $lte?: number };
-  year?: { $gte?: number; $lte?: number };
+  year?: { $gte?: number; $lte?: number; $lt?: number };
 };
 
 const sortOptions: Record<VehicleSortOption, Record<string, 1 | -1>> = {
@@ -160,7 +166,7 @@ export async function GET(request: Request) {
   const sort = sortParameter;
 
   const filter: PublicVehicleFilter = {
-    moderationStatus: { $ne: "hidden" },
+    moderationStatus: { $nin: ["hidden", "pending"] },
     demoKey: { $nin: [...retiredDemoKeys] },
   };
   const requestedSort: Record<string, 1 | -1> =
@@ -185,6 +191,10 @@ export async function GET(request: Request) {
             : [
                 { listingType: "sale" },
                 { listingType: "sale_and_rent" },
+                {
+                  listingType: "rent",
+                  year: { $lt: getMinimumRentalYear() },
+                },
                 { listingType: { $exists: false } },
               ],
       },
@@ -213,7 +223,11 @@ export async function GET(request: Request) {
     }
 
     const yearRange: { $gte?: number; $lte?: number } = {};
-    if (minYear !== null) yearRange.$gte = minYear;
+    if (offerType === "rent") {
+      yearRange.$gte = Math.max(minYear ?? getMinimumRentalYear(), getMinimumRentalYear());
+    } else if (minYear !== null) {
+      yearRange.$gte = minYear;
+    }
     if (maxYear !== null) yearRange.$lte = maxYear;
     if (Object.keys(yearRange).length > 0) filter.year = yearRange;
     filter.$and = clauses;
@@ -224,7 +238,7 @@ export async function GET(request: Request) {
     const wallysListings = await Vehicle.find({
       make: /^Wallys$/i,
       model: /^Izis$/i,
-      moderationStatus: { $ne: "hidden" },
+      moderationStatus: { $nin: ["hidden", "pending"] },
       demoKey: { $nin: [...retiredDemoKeys] },
     })
       .select("_id demoKey createdAt")
@@ -248,14 +262,14 @@ export async function GET(request: Request) {
     }
 
     const baseFilter: PublicVehicleFilter = {
-      moderationStatus: { $ne: "hidden" },
+      moderationStatus: { $nin: ["hidden", "pending"] },
       demoKey: { $nin: [...retiredDemoKeys] },
     };
     if (duplicateWallysIds.length > 0) {
       baseFilter._id = { $nin: duplicateWallysIds };
     }
     const realCatalogFilter = {
-      moderationStatus: { $ne: "hidden" },
+      moderationStatus: { $nin: ["hidden", "pending"] },
       demoKey: { $exists: false },
     };
     const [total, catalogTotal, realCatalogTotal, vehicles] = await Promise.all([
@@ -276,9 +290,8 @@ export async function GET(request: Request) {
       vehicles.map(({ _id, ...vehicle }) => ({
         ...vehicle,
         id: _id.toString(),
-        listingType: vehicle.listingType ?? "sale",
+        ...getEffectiveVehicleOffer(vehicle),
         price: vehicle.price ?? null,
-        dailyRentalPrice: vehicle.dailyRentalPrice ?? null,
       })),
       {
         headers: {

@@ -14,6 +14,8 @@ import {
   vehicleFuels,
   vehicleListingTypes,
   vehicleTransmissions,
+  getMinimumRentalYear,
+  isVehicleEligibleForRental,
   type VehicleInput,
 } from "@/lib/vehicle-validation";
 import {
@@ -105,6 +107,7 @@ export default function VehicleManager() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const wasEditing = Boolean(editingId);
     setSaving(true);
     setFormError(null);
     setNotice(null);
@@ -127,7 +130,9 @@ export default function VehicleManager() {
       await loadVehicles();
       resetForm();
       setNotice(
-        editingId ? "Votre annonce a été modifiée." : "Votre annonce est publiée.",
+        wasEditing
+          ? "Votre annonce modifiée est envoyée à l’administrateur pour validation."
+          : "Votre annonce a été envoyée à l’administrateur pour validation.",
       );
     } catch (error) {
       setFormError(
@@ -363,12 +368,16 @@ export default function VehicleManager() {
                           className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                             vehicle.moderationStatus === "visible"
                               ? "bg-[#f7e9ef] text-[#805064]"
-                              : "bg-[#fff0e8] text-[#9a4f23]"
+                              : vehicle.moderationStatus === "pending"
+                                ? "bg-amber-50 text-amber-800"
+                                : "bg-[#fff0e8] text-[#9a4f23]"
                           }`}
                         >
                           {vehicle.moderationStatus === "visible"
                             ? "Visible"
-                            : "Masquée par modération"}
+                            : vehicle.moderationStatus === "pending"
+                              ? "En attente de validation"
+                              : "Refusée / masquée"}
                         </span>
                         {vehicle.demoKey && (
                           <span className="rounded-full bg-[#f7e9ef] px-2.5 py-1 text-[11px] font-semibold text-[#805064]">
@@ -393,6 +402,13 @@ export default function VehicleManager() {
                         {vehicle.year} · {getFuelLabel(vehicle.fuel)} ·{" "}
                         {vehicle.transmission}
                       </p>
+                      {!isVehicleEligibleForRental(vehicle.year) && (
+                        <p className="mt-2 text-xs font-medium text-[#805064]">
+                          Véhicule de plus de cinq ans : vente uniquement.
+                          {vehicle.price === null &&
+                            " Ajoutez un prix de vente en modifiant l’annonce."}
+                        </p>
+                      )}
                       <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#52615a]">
                         {vehicle.description}
                       </p>
@@ -519,12 +535,23 @@ export default function VehicleManager() {
                   min={1950}
                   max={new Date().getFullYear() + 1}
                   value={formData.year}
-                  onChange={(event) =>
-                    setFormData({
-                      ...formData,
-                      year: Number(event.target.value),
-                    })
-                  }
+                  onChange={(event) => {
+                    const year = Number(event.target.value);
+                    setFormData((current) => {
+                      const listingType = isVehicleEligibleForRental(year)
+                        ? current.listingType
+                        : "sale";
+                      return {
+                        ...current,
+                        year,
+                        listingType,
+                        dailyRentalPrice:
+                          listingType === "sale"
+                            ? null
+                            : current.dailyRentalPrice,
+                      };
+                    });
+                  }}
                   className={inputClassName}
                 />
               </label>
@@ -615,9 +642,25 @@ export default function VehicleManager() {
                   className={inputClassName}
                 >
                   <option value="sale">À vendre</option>
-                  <option value="rent">À louer</option>
-                  <option value="sale_and_rent">À vendre et à louer</option>
+                  <option
+                    value="rent"
+                    disabled={!isVehicleEligibleForRental(formData.year)}
+                  >
+                    À louer
+                  </option>
+                  <option
+                    value="sale_and_rent"
+                    disabled={!isVehicleEligibleForRental(formData.year)}
+                  >
+                    À vendre et à louer
+                  </option>
                 </select>
+                {!isVehicleEligibleForRental(formData.year) && (
+                  <span className="mt-1.5 block text-xs font-normal text-[#7a8780]">
+                    Les véhicules de {getMinimumRentalYear() - 1} ou avant
+                    sont automatiquement proposés à la vente seulement.
+                  </span>
+                )}
               </label>
               {includesSale && (
                 <label className="text-sm font-medium text-[#394740]">

@@ -16,6 +16,10 @@ import ReviewSection from "@/components/ReviewSection";
 import RentalRequestForm from "@/components/RentalRequestForm";
 import { authOptions } from "@/lib/auth";
 import connectDB from "@/lib/db";
+import {
+  getEffectiveVehicleOffer,
+  isVehicleEligibleForRental,
+} from "@/lib/vehicle-validation";
 import { getServerSession } from "next-auth";
 import Favorite from "@/models/Favorite";
 import Vehicle from "@/models/Vehicle";
@@ -39,7 +43,7 @@ export default async function VehicleDetailsPage({
   await connectDB();
   const vehicle = await Vehicle.findOne({
     _id: id,
-    moderationStatus: { $ne: "hidden" },
+    moderationStatus: { $nin: ["hidden", "pending"] },
   })
     .select(
       "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey createdAt sellerEmail",
@@ -51,9 +55,8 @@ export default async function VehicleDetailsPage({
   }
   const session = await getServerSession(authOptions);
   const userEmail = session?.user?.email?.trim().toLowerCase();
-  const listingType = vehicle.listingType ?? "sale";
+  const { listingType, dailyRentalPrice } = getEffectiveVehicleOffer(vehicle);
   const salePrice = vehicle.price ?? null;
-  const dailyRentalPrice = vehicle.dailyRentalPrice ?? null;
   const isSeller = Boolean(
     userEmail && vehicle.sellerEmail.toLowerCase() === userEmail,
   );
@@ -151,6 +154,12 @@ export default async function VehicleDetailsPage({
                     "Prix à confirmer"}
                 </p>
               </div>
+              {!isVehicleEligibleForRental(vehicle.year) && (
+                <p className="mt-3 text-xs text-[#7a8780]">
+                  Ce véhicule a plus de cinq ans : il est proposé uniquement à
+                  la vente.
+                </p>
+              )}
 
               <div className="my-6 border-t border-[#edf0ed]" />
               <h2 className="text-lg font-semibold text-[#17231f]">

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminAccess } from "@/lib/admin-access";
 import connectDB from "@/lib/db";
+import { getEffectiveVehicleOffer } from "@/lib/vehicle-validation";
 import { isVehicleModerationStatus } from "@/lib/vehicle-moderation";
 import Vehicle from "@/models/Vehicle";
 
@@ -24,7 +25,7 @@ export async function GET() {
     await connectDB();
     const vehicles = await Vehicle.find()
       .select(
-        "sellerEmail make model year listingType price dailyRentalPrice location createdAt moderationStatus",
+        "sellerEmail make model year listingType price dailyRentalPrice location description imageUrl createdAt moderationStatus",
       )
       .sort({ createdAt: -1 })
       .lean();
@@ -33,9 +34,8 @@ export async function GET() {
       vehicles.map(({ _id, ...vehicle }) => ({
         ...vehicle,
         id: _id.toString(),
-        listingType: vehicle.listingType ?? "sale",
+        ...getEffectiveVehicleOffer(vehicle),
         price: vehicle.price ?? null,
-        dailyRentalPrice: vehicle.dailyRentalPrice ?? null,
         moderationStatus: isVehicleModerationStatus(
           vehicle.moderationStatus,
         )

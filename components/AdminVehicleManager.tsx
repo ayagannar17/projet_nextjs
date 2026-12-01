@@ -22,6 +22,8 @@ type AdminVehicle = {
   price: number | null;
   dailyRentalPrice: number | null;
   location: string;
+  description: string;
+  imageUrl: string;
   createdAt: string;
   moderationStatus: VehicleModerationStatus;
 };
@@ -29,8 +31,9 @@ type AdminVehicle = {
 type ModerationFilter = "all" | VehicleModerationStatus;
 
 const statusLabels: Record<VehicleModerationStatus, string> = {
+  pending: "En attente",
   visible: "Visible",
-  hidden: "Masquée",
+  hidden: "Refusée / masquée",
 };
 
 const formatNumber = (value: number) =>
@@ -100,13 +103,14 @@ export default function AdminVehicleManager() {
     });
   }, [filter, search, vehicles]);
 
-  const changeVisibility = async (vehicle: AdminVehicle) => {
-    const nextStatus: VehicleModerationStatus =
-      vehicle.moderationStatus === "visible" ? "hidden" : "visible";
+  const changeVisibility = async (
+    vehicle: AdminVehicle,
+    nextStatus: VehicleModerationStatus,
+  ) => {
     if (
       nextStatus === "hidden" &&
       !window.confirm(
-        `Masquer l’annonce « ${vehicle.make} ${vehicle.model} » ? Elle ne sera plus visible publiquement.`,
+        `Refuser ou masquer l’annonce « ${vehicle.make} ${vehicle.model} » ? Elle ne sera pas visible publiquement.`,
       )
     ) {
       return;
@@ -148,9 +152,11 @@ export default function AdminVehicleManager() {
         ),
       );
       setNotice(
-        nextStatus === "hidden"
-          ? `L’annonce ${vehicle.make} ${vehicle.model} est masquée.`
-          : `L’annonce ${vehicle.make} ${vehicle.model} est de nouveau visible.`,
+        nextStatus === "visible"
+          ? `L’annonce ${vehicle.make} ${vehicle.model} a été approuvée et publiée.`
+          : nextStatus === "pending"
+            ? `L’annonce ${vehicle.make} ${vehicle.model} est en attente de validation.`
+            : `L’annonce ${vehicle.make} ${vehicle.model} a été refusée ou masquée.`,
       );
     } catch (updateError) {
       setError(
@@ -172,9 +178,9 @@ export default function AdminVehicleManager() {
             Modération des annonces
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-[#66736d]">
-            Les annonces restent publiées dès leur création. Vous pouvez
-            masquer celles qui ne respectent pas les règles, puis les rendre
-            visibles à nouveau.
+            Les nouvelles annonces et les annonces modifiées restent invisibles
+            jusqu’à leur approbation. Vous pouvez aussi masquer une annonce
+            déjà publiée.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -239,7 +245,7 @@ export default function AdminVehicleManager() {
           />
         </label>
         <label className="flex items-center gap-2 text-sm text-[#66736d]">
-          Visibilité
+          Statut
           <select
             value={filter}
             onChange={(event) =>
@@ -291,6 +297,16 @@ export default function AdminVehicleManager() {
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f7e9ef] text-[#9e5e73]">
                     <TruckIcon className="h-5 w-5" />
                   </span>
+                  {vehicle.imageUrl && (
+                    <div
+                      role="img"
+                      aria-label={`Photo de ${vehicle.make} ${vehicle.model}`}
+                      className="hidden h-20 w-28 shrink-0 rounded-lg bg-cover bg-center sm:block"
+                      style={{
+                        backgroundImage: `url("${vehicle.imageUrl}")`,
+                      }}
+                    />
+                  )}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-semibold text-[#17231f]">
@@ -300,7 +316,9 @@ export default function AdminVehicleManager() {
                         className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                           vehicle.moderationStatus === "visible"
                             ? "bg-[#f7e9ef] text-[#805064]"
-                            : "bg-[#fff0e8] text-[#9a4f23]"
+                            : vehicle.moderationStatus === "pending"
+                              ? "bg-amber-50 text-amber-800"
+                              : "bg-[#fff0e8] text-[#9a4f23]"
                         }`}
                       >
                         {statusLabels[vehicle.moderationStatus]}
@@ -326,25 +344,38 @@ export default function AdminVehicleManager() {
                         new Date(vehicle.createdAt),
                       )}
                     </p>
+                    <p className="mt-2 max-w-2xl text-sm text-[#52615a]">
+                      {vehicle.description}
+                    </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void changeVisibility(vehicle)}
-                  disabled={savingId === vehicle.id}
-                  className={`min-h-10 shrink-0 rounded-xl border px-3.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                    vehicle.moderationStatus === "visible"
-                      ? "border-[#f0cdbb] text-[#9a4f23] hover:bg-[#fff7f2]"
-                      : "border-[#e5c7d1] text-[#805064] hover:bg-[#fcf3f6]"
-                  }`}
-                >
-                  {savingId === vehicle.id
-                    ? "Mise à jour..."
-                    : vehicle.moderationStatus === "visible"
-                      ? "Masquer l’annonce"
-                      : "Rendre visible"}
-                </button>
+                <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col">
+                  {vehicle.moderationStatus !== "visible" && (
+                    <button
+                      type="button"
+                      onClick={() => void changeVisibility(vehicle, "visible")}
+                      disabled={savingId === vehicle.id}
+                      className="min-h-10 rounded-xl bg-[#965d72] px-3.5 text-sm font-semibold text-white transition hover:bg-[#754354] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {savingId === vehicle.id
+                        ? "Mise à jour..."
+                        : vehicle.moderationStatus === "pending"
+                          ? "Approuver"
+                          : "Rendre visible"}
+                    </button>
+                  )}
+                  {vehicle.moderationStatus !== "hidden" && (
+                    <button
+                      type="button"
+                      onClick={() => void changeVisibility(vehicle, "hidden")}
+                      disabled={savingId === vehicle.id}
+                      className="min-h-10 rounded-xl border border-[#f0cdbb] px-3.5 text-sm font-semibold text-[#9a4f23] transition hover:bg-[#fff7f2] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      Refuser / masquer
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
