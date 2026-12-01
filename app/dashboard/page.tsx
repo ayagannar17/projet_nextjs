@@ -41,12 +41,21 @@ const upcomingFeatures = [
     href: "/dashboard/locations",
   },
   {
+    title: "Voitures à louer",
+    description:
+      "Parcourez les véhicules disponibles à la location et envoyez une demande.",
+    Icon: CalendarDaysIcon,
+    available: true,
+    href: "/?type=rent#vehicules",
+  },
+  {
     title: "Mes favoris",
     description:
       "Gardez de côté les voitures qui vous intéressent pour les retrouver facilement.",
     Icon: HeartIcon,
     available: true,
     href: "/dashboard/favoris",
+    customerOnly: true,
   },
   {
     title: "Comparateur",
@@ -55,6 +64,7 @@ const upcomingFeatures = [
     Icon: ArrowsRightLeftIcon,
     available: true,
     href: "/comparaison",
+    customerOnly: true,
   },
   {
     title: "Mes recherches",
@@ -84,6 +94,9 @@ export default async function DashboardPage() {
   const name = session.user?.name?.trim() || "Utilisateur";
   const email = session.user?.email;
   const initial = name.charAt(0).toUpperCase();
+  const dashboardFeatures = upcomingFeatures.filter(
+    ({ customerOnly }) => !customerOnly || session.user?.role !== "admin",
+  );
 
   return (
     <div className="min-h-screen bg-[#f7f8f6]">
@@ -159,7 +172,7 @@ export default async function DashboardPage() {
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {upcomingFeatures.map(
+              {dashboardFeatures.map(
                 ({ title, description, Icon, available, href }) => (
                 <article
                   key={title}
@@ -188,7 +201,9 @@ export default async function DashboardPage() {
                       href={href}
                       className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#965d72] hover:text-[#754354]"
                     >
-                      {title === "Mes favoris"
+                      {title === "Voitures à louer"
+                        ? "Voir les voitures à louer"
+                        : title === "Mes favoris"
                         ? "Voir mes favoris"
                         : title === "Mon profil"
                           ? "Modifier mon profil"

@@ -5,6 +5,11 @@ import {
   parseVehicleInput,
 } from "@/lib/vehicle-validation";
 import { isVehicleModerationStatus } from "@/lib/vehicle-moderation";
+import {
+  demoVehicles,
+  LEGACY_DEMO_DESCRIPTION_MARKER,
+  retiredDemoKeys,
+} from "@/lib/demo-vehicles";
 import { getAuthenticatedUserEmail } from "@/lib/session";
 import Vehicle from "@/models/Vehicle";
 
@@ -22,7 +27,28 @@ export async function GET() {
 
   try {
     await connectDB();
-    const vehicles = await Vehicle.find({ sellerEmail })
+    const managedDemoKeys = [
+      ...new Set([
+        ...demoVehicles.map(({ demoKey }) => demoKey),
+        ...retiredDemoKeys,
+      ]),
+    ];
+    const vehicles = await Vehicle.find({
+      sellerEmail,
+      $nor: [
+        {
+          moderationStatus: "hidden",
+          demoKey: { $in: managedDemoKeys },
+        },
+        {
+          moderationStatus: "hidden",
+          description: {
+            $regex: LEGACY_DEMO_DESCRIPTION_MARKER,
+            $options: "i",
+          },
+        },
+      ],
+    })
       .select("-sellerEmail -__v -rentalReservations")
       .sort({ createdAt: -1 })
       .lean();

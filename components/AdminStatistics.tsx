@@ -31,7 +31,6 @@ type DashboardStatistics = {
     total: number;
     averageRating: number;
   };
-  favorites: number;
 };
 
 const formatNumber = (value: number) =>
@@ -229,12 +228,6 @@ export default function AdminStatistics() {
                     {formatNumber(statistics.vehicles.newLast30Days)}
                   </p>
                 </div>
-              </div>
-              <div className="mt-4 flex items-center justify-between border-t border-[#edf0ed] pt-4 text-sm">
-                <span className="text-[#66736d]">Favoris enregistrés</span>
-                <span className="font-semibold text-[#17231f]">
-                  {formatNumber(statistics.favorites)}
-                </span>
               </div>
             </section>
 

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { getAdminAccess } from "@/lib/admin-access";
 import connectDB from "@/lib/db";
 import Complaint from "@/models/Complaint";
-import Favorite from "@/models/Favorite";
 import Review from "@/models/Review";
 import User from "@/models/User";
 import Vehicle from "@/models/Vehicle";
@@ -52,13 +51,8 @@ export async function GET() {
   try {
     await connectDB();
     const last30Days = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const [
-      userResults,
-      vehicleResults,
-      complaintResults,
-      reviewResults,
-      favorites,
-    ] = await Promise.all([
+    const [userResults, vehicleResults, complaintResults, reviewResults] =
+      await Promise.all([
         User.aggregate<UserStatistics>([
           {
             $facet: {
@@ -153,7 +147,6 @@ export async function GET() {
           },
           { $project: { _id: 0, total: 1, averageRating: 1 } },
         ]).exec(),
-        Favorite.countDocuments(),
       ]);
 
     const users = userResults[0];
@@ -191,7 +184,6 @@ export async function GET() {
         total: reviewStats?.total ?? 0,
         averageRating: reviewStats?.averageRating ?? 0,
       },
-      favorites,
     });
   } catch (error) {
     console.error("Admin statistics fetch error:", error);

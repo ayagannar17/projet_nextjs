@@ -23,6 +23,7 @@ import {
   getVehicleOfferLabel,
 } from "@/lib/vehicle-presentation";
 import type { VehicleModerationStatus } from "@/lib/vehicle-moderation";
+import { LEGACY_DEMO_DESCRIPTION_MARKER } from "@/lib/demo-vehicles";
 
 type VehicleListing = VehicleInput & {
   id: string;
@@ -48,6 +49,8 @@ const emptyForm: VehicleInput = {
 
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("fr-TN").format(value);
+const normalizedLegacyDemoMarker =
+  LEGACY_DEMO_DESCRIPTION_MARKER.toLocaleLowerCase("fr");
 
 export default function VehicleManager() {
   const [vehicles, setVehicles] = useState<VehicleListing[]>([]);
@@ -61,6 +64,13 @@ export default function VehicleManager() {
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
+  const hasDemoVehicles = vehicles.some(
+    (vehicle) =>
+      vehicle.demoKey ||
+      vehicle.description
+        .toLocaleLowerCase("fr")
+        .includes(normalizedLegacyDemoMarker),
+  );
 
   const loadVehicles = useCallback(async () => {
     setLoading(true);
@@ -168,9 +178,9 @@ export default function VehicleManager() {
 
   const addDemoVehicles = async () => {
     if (
-      vehicles.some((vehicle) => vehicle.demoKey) &&
+      hasDemoVehicles &&
       !window.confirm(
-        "Cette action actualisera uniquement vos annonces marquées comme exemples et supprimera vos anciens exemples. Vos annonces personnelles ne seront pas modifiées.",
+        "Remplacer vos anciennes annonces d’exemple par le nouveau catalogue ? Seules les annonces identifiées comme démos seront supprimées. Vos annonces personnelles ne seront pas modifiées. Les exemples liés à une location seront conservés et masqués.",
       )
     ) {
       return;
@@ -277,7 +287,7 @@ export default function VehicleManager() {
             <h2 className="text-lg font-semibold text-[#17231f]">
               Vos véhicules publiés
             </h2>
-            {vehicles.some((vehicle) => vehicle.demoKey) && (
+            {hasDemoVehicles && (
               <button
                 type="button"
                 onClick={() => void addDemoVehicles()}
@@ -287,7 +297,7 @@ export default function VehicleManager() {
                 <PlusIcon className="h-4 w-4" />
                 {seedingDemo
                   ? "Mise à jour..."
-                  : "Actualiser mes annonces d’exemple"}
+                  : "Remplacer les anciennes démos"}
               </button>
             )}
           </div>

@@ -3,7 +3,10 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { getAuthenticatedUserEmail } from "@/lib/session";
 import { getTunisiaToday, parseDateOnly } from "@/lib/tunisia-dates";
-import { isVehicleEligibleForRental } from "@/lib/vehicle-validation";
+import {
+  getMinimumRentalYear,
+  isVehicleEligibleForRental,
+} from "@/lib/vehicle-validation";
 import RentalRequest, {
   type RentalRequestStatus,
 } from "@/models/RentalRequest";
@@ -297,6 +300,9 @@ export async function PATCH(request: Request) {
         {
           _id: rentalRequest.vehicleId,
           sellerEmail,
+          moderationStatus: { $nin: ["hidden", "pending"] },
+          listingType: { $in: ["rent", "sale_and_rent"] },
+          year: { $gte: getMinimumRentalYear() },
           rentalReservations: {
             $not: {
               $elemMatch: {
@@ -319,6 +325,27 @@ export async function PATCH(request: Request) {
         { new: true },
       );
       if (!reservation) {
+        const vehicle = await Vehicle.findOne({
+          _id: rentalRequest.vehicleId,
+          sellerEmail,
+        })
+          .select("year listingType moderationStatus")
+          .lean();
+        if (
+          !vehicle ||
+          vehicle.moderationStatus === "hidden" ||
+          vehicle.moderationStatus === "pending" ||
+          !isVehicleEligibleForRental(vehicle.year) ||
+          !["rent", "sale_and_rent"].includes(vehicle.listingType)
+        ) {
+          return NextResponse.json(
+            {
+              message:
+                "Cette annonce ne peut plus être confirmée à la location : vérifiez son statut et sa limite d’âge de cinq ans.",
+            },
+            { status: 409 },
+          );
+        }
         return NextResponse.json(
           { message: "Ces dates chevauchent une location déjà confirmée." },
           { status: 409 },

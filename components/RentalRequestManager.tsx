@@ -221,6 +221,9 @@ export default function RentalRequestManager() {
         </h1>
         <p className="mt-2 text-sm text-[#66736d]">
           Consultez vos demandes et gérez les demandes reçues pour vos annonces.
+          La location est réservée aux véhicules de l’année en cours ou des
+          cinq années-modèles précédentes; les réservations déjà confirmées
+          restent honorées.
         </p>
       </div>
 

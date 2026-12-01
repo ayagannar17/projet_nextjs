@@ -4,6 +4,9 @@ export type DemoVehicle = VehicleInput & { demoKey: string };
 
 export const WALLYS_DEMO_KEY = "wallys-izis-nabeul";
 
+export const LEGACY_DEMO_DESCRIPTION_MARKER =
+  "Données de démonstration à remplacer par les informations exactes du véhicule avant publication";
+
 export const retiredDemoKeys = [
   "peugeot-3008-2022",
   "renault-clio-2021",

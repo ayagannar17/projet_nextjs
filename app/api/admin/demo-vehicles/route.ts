@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAdminAccess } from "@/lib/admin-access";
 import connectDB from "@/lib/db";
-import { demoVehicles, retiredDemoKeys } from "@/lib/demo-vehicles";
+import {
+  demoVehicles,
+  LEGACY_DEMO_DESCRIPTION_MARKER,
+  retiredDemoKeys,
+} from "@/lib/demo-vehicles";
 import RentalRequest from "@/models/RentalRequest";
 import Vehicle from "@/models/Vehicle";
 
@@ -28,9 +32,17 @@ export async function POST() {
       ...new Set([...currentDemoKeys, ...retiredDemoKeys]),
     ];
     const existingDemoVehicles = await Vehicle.find({
-      demoKey: { $in: managedDemoKeys },
+      $or: [
+        { demoKey: { $in: managedDemoKeys } },
+        {
+          description: {
+            $regex: LEGACY_DEMO_DESCRIPTION_MARKER,
+            $options: "i",
+          },
+        },
+      ],
     })
-      .select("_id sellerEmail demoKey rentalReservations")
+      .select("_id sellerEmail demoKey rentalReservations description")
       .sort({ createdAt: 1, _id: 1 })
       .lean();
 
@@ -113,25 +125,16 @@ export async function POST() {
       ? await Vehicle.deleteMany({ _id: { $in: removableIds } })
       : { deletedCount: 0 };
 
-    const protectedRetiredIds = protectedVehicles
-      .filter((vehicle) => retiredDemoKeys.includes(vehicle.demoKey))
-      .map(({ _id }) => _id);
-    if (protectedRetiredIds.length > 0) {
-      await Vehicle.updateMany(
-        { _id: { $in: protectedRetiredIds } },
-        { $set: { moderationStatus: "hidden" } },
-      );
-    }
-    const protectedElsewhereIds = protectedVehicles
+    const protectedLegacyIds = protectedVehicles
       .filter(
         (vehicle) =>
-          vehicle.sellerEmail !== canonicalSellerEmail &&
-          !retiredDemoKeys.includes(vehicle.demoKey),
+          vehicle.sellerEmail !== canonicalSellerEmail ||
+          !currentDemoKeys.includes(vehicle.demoKey),
       )
       .map(({ _id }) => _id);
-    if (protectedElsewhereIds.length > 0) {
+    if (protectedLegacyIds.length > 0) {
       await Vehicle.updateMany(
-        { _id: { $in: protectedElsewhereIds } },
+        { _id: { $in: protectedLegacyIds } },
         { $set: { moderationStatus: "hidden" } },
       );
     }
@@ -141,8 +144,8 @@ export async function POST() {
     return NextResponse.json({
       message:
         protectedCount > 0
-          ? `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées. ${totalCurrentExamples - protectedCurrentKeys.size} nouvelles annonces installées. ${protectedCount} annonce(s) liées à des locations ou à leur historique ont été conservées; les anciennes sont masquées.`
-          : `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées et ${totalCurrentExamples} nouvelles annonces installées.`,
+          ? `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées. ${totalCurrentExamples - protectedCurrentKeys.size} annonces récentes installées. ${protectedCount} annonce(s) ayant un historique de location ont été conservées et les anciennes masquées.`
+          : `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées et ${totalCurrentExamples} annonces récentes installées.`,
       deleted: deleteResult.deletedCount,
       installed: totalCurrentExamples - protectedCurrentKeys.size,
       protected: protectedCount,

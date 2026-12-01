@@ -29,6 +29,7 @@ type AdminVehicle = {
 };
 
 type ModerationFilter = "all" | VehicleModerationStatus;
+type OfferFilter = "all" | AdminVehicle["listingType"];
 
 const statusLabels: Record<VehicleModerationStatus, string> = {
   pending: "En attente",
@@ -42,6 +43,7 @@ const formatNumber = (value: number) =>
 export default function AdminVehicleManager() {
   const [vehicles, setVehicles] = useState<AdminVehicle[]>([]);
   const [filter, setFilter] = useState<ModerationFilter>("all");
+  const [offerFilter, setOfferFilter] = useState<OfferFilter>("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -89,6 +91,12 @@ export default function AdminVehicleManager() {
     return vehicles.filter((vehicle) => {
       const matchesStatus =
         filter === "all" || vehicle.moderationStatus === filter;
+      const matchesOffer =
+        offerFilter === "all" ||
+        (offerFilter === "sale" && vehicle.listingType !== "rent") ||
+        (offerFilter === "rent" && vehicle.listingType !== "sale") ||
+        (offerFilter === "sale_and_rent" &&
+          vehicle.listingType === "sale_and_rent");
       const searchableText = [
         vehicle.make,
         vehicle.model,
@@ -99,10 +107,11 @@ export default function AdminVehicleManager() {
         .toLocaleLowerCase("fr");
       return (
         matchesStatus &&
+        matchesOffer &&
         (!normalizedSearch || searchableText.includes(normalizedSearch))
       );
     });
-  }, [filter, search, vehicles]);
+  }, [filter, offerFilter, search, vehicles]);
 
   const changeVisibility = async (
     vehicle: AdminVehicle,
@@ -173,7 +182,7 @@ export default function AdminVehicleManager() {
   const replaceDemoVehicles = async () => {
     if (
       !window.confirm(
-        "Supprimer les anciennes annonces d’exemple et installer le nouveau catalogue ? Seules les annonces d’exemple identifiées seront remplacées; les annonces personnelles ne seront pas modifiées. Les exemples liés à des locations seront conservés ou masqués pour protéger leur historique.",
+        "Supprimer les anciennes annonces d’exemple identifiées (y compris celles marquées comme données de démonstration sans clé), puis installer le nouveau catalogue ? Les annonces personnelles ne seront pas modifiées. Les exemples ayant un historique de location seront conservés et masqués.",
       )
     ) {
       return;
@@ -284,7 +293,7 @@ export default function AdminVehicleManager() {
         </p>
       )}
 
-      <section className="mb-5 grid gap-3 rounded-2xl border border-[#e7ebe7] bg-white p-4 sm:grid-cols-[1fr_auto]">
+      <section className="mb-5 grid gap-3 rounded-2xl border border-[#e7ebe7] bg-white p-4 sm:grid-cols-[1fr_auto_auto]">
         <label className="relative block">
           <span className="sr-only">Rechercher une annonce</span>
           <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#789080]" />
@@ -313,6 +322,21 @@ export default function AdminVehicleManager() {
             ))}
           </select>
         </label>
+        <label className="flex items-center gap-2 text-sm text-[#66736d]">
+          Type d’offre
+          <select
+            value={offerFilter}
+            onChange={(event) =>
+              setOfferFilter(event.target.value as OfferFilter)
+            }
+            className="h-11 rounded-xl border border-[#dce3dc] bg-[#fbfcfa] px-3.5 text-sm text-[#17231f] outline-none transition focus:border-[#9e5e73] focus:ring-2 focus:ring-[#9e5e73]/15"
+          >
+            <option value="all">Toutes</option>
+            <option value="sale">À vendre</option>
+            <option value="rent">À louer</option>
+            <option value="sale_and_rent">Vente et location</option>
+          </select>
+        </label>
       </section>
 
       <p className="mb-3 text-sm text-[#66736d]">
@@ -320,6 +344,15 @@ export default function AdminVehicleManager() {
         {visibleVehicles.length === 1 ? "" : "s"}
         {filter !== "all"
           ? ` ${statusLabels[filter].toLocaleLowerCase("fr")}`
+          : ""}
+        {offerFilter !== "all"
+          ? ` · ${
+              offerFilter === "sale"
+                ? "à vendre"
+                : offerFilter === "rent"
+                  ? "à louer"
+                  : "vente et location"
+            }`
           : ""}
       </p>
 

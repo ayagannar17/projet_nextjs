@@ -2,13 +2,16 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import {
   demoVehicles,
+  LEGACY_DEMO_DESCRIPTION_MARKER,
   retiredDemoKeys,
-  WALLYS_DEMO_KEY,
 } from "@/lib/demo-vehicles";
 import { getAuthenticatedUserEmail } from "@/lib/session";
+import RentalRequest from "@/models/RentalRequest";
 import Vehicle from "@/models/Vehicle";
 
 export const runtime = "nodejs";
+const normalizedLegacyDemoMarker =
+  LEGACY_DEMO_DESCRIPTION_MARKER.toLocaleLowerCase("fr");
 
 export async function POST() {
   const sellerEmail = await getAuthenticatedUserEmail();
@@ -21,26 +24,67 @@ export async function POST() {
 
   try {
     await connectDB();
-    const wallysListings = await Vehicle.find({
-      make: /^Wallys$/i,
-      model: /^Izis$/i,
-      moderationStatus: { $ne: "hidden" },
-      demoKey: { $nin: [...retiredDemoKeys] },
+    const currentDemoKeys = demoVehicles.map(({ demoKey }) => demoKey);
+    const managedDemoKeys = [
+      ...new Set([...currentDemoKeys, ...retiredDemoKeys]),
+    ];
+    const existingDemoVehicles = await Vehicle.find({
+      sellerEmail,
+      $or: [
+        { demoKey: { $in: managedDemoKeys } },
+        {
+          description: {
+            $regex: LEGACY_DEMO_DESCRIPTION_MARKER,
+            $options: "i",
+          },
+        },
+      ],
     })
-      .select("_id sellerEmail demoKey createdAt")
+      .select("_id demoKey rentalReservations description")
       .sort({ createdAt: 1, _id: 1 })
       .lean();
-    const hasExistingWallys = wallysListings.some(
-      (vehicle) => !vehicle.demoKey,
+
+    const existingIds = existingDemoVehicles.map(({ _id }) => _id);
+    const vehiclesWithRentalRequests = existingIds.length
+      ? await RentalRequest.distinct("vehicleId", {
+          vehicleId: { $in: existingIds },
+        })
+      : [];
+    const protectedIds = new Set([
+      ...existingDemoVehicles
+        .filter((vehicle) => (vehicle.rentalReservations?.length ?? 0) > 0)
+        .map((vehicle) => vehicle._id.toString()),
+      ...vehiclesWithRentalRequests.map((vehicleId) => vehicleId.toString()),
+    ]);
+    const isLegacyMarked = (description: string) =>
+      description.toLocaleLowerCase("fr").includes(normalizedLegacyDemoMarker);
+    const protectedMarkedCurrentIds = existingDemoVehicles
+      .filter(
+        (vehicle) =>
+          protectedIds.has(vehicle._id.toString()) &&
+          currentDemoKeys.includes(vehicle.demoKey) &&
+          isLegacyMarked(vehicle.description),
+      )
+      .map(({ _id }) => _id);
+    if (protectedMarkedCurrentIds.length > 0) {
+      await Vehicle.updateMany(
+        { _id: { $in: protectedMarkedCurrentIds } },
+        { $set: { moderationStatus: "hidden" }, $unset: { demoKey: 1 } },
+      );
+    }
+    const protectedCurrentKeys = new Set(
+      existingDemoVehicles
+        .filter(
+          (vehicle) =>
+            protectedIds.has(vehicle._id.toString()) &&
+            currentDemoKeys.includes(vehicle.demoKey) &&
+            !isLegacyMarked(vehicle.description),
+        )
+        .map((vehicle) => vehicle.demoKey),
     );
-    const wallysDemos = wallysListings.filter(
-      (vehicle) => vehicle.demoKey === WALLYS_DEMO_KEY,
+    const vehiclesToSeed = demoVehicles.filter(
+      ({ demoKey }) => !protectedCurrentKeys.has(demoKey),
     );
-    const shouldSeedWallys =
-      !hasExistingWallys && wallysDemos.length === 0;
-    const vehiclesToSeed = shouldSeedWallys
-      ? demoVehicles
-      : demoVehicles.filter(({ demoKey }) => demoKey !== WALLYS_DEMO_KEY);
     const vehicles = await Promise.all(
       vehiclesToSeed.map(({ demoKey, ...vehicle }) =>
         Vehicle.findOneAndUpdate(
@@ -62,42 +106,39 @@ export async function POST() {
         ),
       ),
     );
-    const wallysKeeperId =
-      !hasExistingWallys && wallysDemos.length > 0
-        ? wallysDemos[0]._id.toString()
-        : null;
-    const duplicateWallysIds = wallysDemos
-      .filter(
-        (vehicle) =>
-          vehicle.sellerEmail === sellerEmail &&
-          (hasExistingWallys ||
-            vehicle._id.toString() !== wallysKeeperId),
-      )
-      .map((vehicle) => vehicle._id);
+    const removableIds = existingDemoVehicles
+      .filter((vehicle) => !protectedIds.has(vehicle._id.toString()))
+      .filter((vehicle) => !currentDemoKeys.includes(vehicle.demoKey))
+      .map(({ _id }) => _id);
+    const deleteResult = removableIds.length
+      ? await Vehicle.deleteMany({ _id: { $in: removableIds } })
+      : { deletedCount: 0 };
 
-    if (duplicateWallysIds.length > 0) {
-      await Vehicle.deleteMany({
-        sellerEmail,
-        demoKey: WALLYS_DEMO_KEY,
-        _id: { $in: duplicateWallysIds },
-      });
+    const protectedOldIds = existingDemoVehicles
+      .filter((vehicle) => protectedIds.has(vehicle._id.toString()))
+      .filter((vehicle) => !currentDemoKeys.includes(vehicle.demoKey))
+      .map(({ _id }) => _id);
+    if (protectedOldIds.length > 0) {
+      await Vehicle.updateMany(
+        { _id: { $in: protectedOldIds } },
+        { $set: { moderationStatus: "hidden" } },
+      );
     }
 
-    await Vehicle.deleteMany({
-      sellerEmail,
-      demoKey: { $in: retiredDemoKeys },
-    });
-
-    const message = duplicateWallysIds.length > 0
-      ? "Les annonces d’exemple ont été actualisées. Le doublon Wallys a été supprimé."
-      : hasExistingWallys || wallysDemos.length > 0
-        ? "Les annonces d’exemple ont été actualisées. Un seul Wallys est conservé."
-        : "Les annonces d’exemple ont été ajoutées ou actualisées.";
+    const protectedCount =
+      protectedOldIds.length + protectedMarkedCurrentIds.length;
+    const installedCount = vehicles.length;
+    const message =
+      protectedCount > 0
+        ? `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées. ${installedCount} annonces récentes installées. ${protectedCount} annonce(s) liées à un historique de location ont été conservées; les anciennes sont masquées.`
+        : `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées et ${installedCount} annonces récentes installées.`;
 
     return NextResponse.json(
       {
         message,
-        count: vehicles.length,
+        count: installedCount,
+        deleted: deleteResult.deletedCount,
+        protected: protectedCount,
       },
       { status: 201 },
     );
