@@ -3,12 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
-import { Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
+import {
+  Bars3Icon,
+  ChevronDownIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 
 export default function Navbar() {
   const { data: session } = useSession();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isSuspended = session?.user?.isActive === false;
+  const publishListingHref = session?.user?.email
+    ? "/dashboard/annonces"
+    : "/register";
 
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
@@ -28,17 +35,40 @@ export default function Navbar() {
           </Link>
 
           <div className="hidden items-center gap-3 lg:flex xl:gap-5">
+            <details className="group relative">
+              <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-[#52615a] transition hover:text-[#965d72] [&::-webkit-details-marker]:hidden">
+                Vendre
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className="h-4 w-4 transition group-open:rotate-180"
+                />
+              </summary>
+              <div className="absolute left-0 top-full z-50 mt-2 w-60 rounded-xl border border-[#e7ebe7] bg-white p-2 shadow-lg">
+                <Link
+                  href="/?type=sale#vehicules"
+                  className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#52615a] transition hover:bg-[#f5f7f4] hover:text-[#965d72]"
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                  }}
+                >
+                  Voir les voitures à vendre
+                </Link>
+                <Link
+                  href={publishListingHref}
+                  className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#52615a] transition hover:bg-[#f5f7f4] hover:text-[#965d72]"
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                  }}
+                >
+                  Déposer une annonce
+                </Link>
+              </div>
+            </details>
             <Link
-              href="/#vehicules"
+              href="/?type=rent#vehicules"
               className="text-sm font-medium text-[#52615a] transition hover:text-[#965d72]"
             >
-              Les voitures
-            </Link>
-            <Link
-              href="/#fonctionnement"
-              className="text-sm font-medium text-[#52615a] transition hover:text-[#965d72]"
-            >
-              Vendre
+              À louer
             </Link>
             {isSuspended ? (
               <button
@@ -102,12 +132,6 @@ export default function Navbar() {
                 >
                   Connexion
                 </Link>
-                <Link
-                  href="/register"
-                  className="rounded-xl bg-[#965d72] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#754354]"
-                >
-                  Déposer une annonce
-                </Link>
               </>
             )}
           </div>
@@ -129,19 +153,43 @@ export default function Navbar() {
 
         {mobileMenuOpen && (
           <div className="flex flex-col gap-1 border-t border-[#edf0ed] py-3 lg:hidden">
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-[#52615a] hover:bg-[#f5f7f4] [&::-webkit-details-marker]:hidden">
+                Vendre
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className="h-4 w-4 transition group-open:rotate-180"
+                />
+              </summary>
+              <div className="ml-3 border-l border-[#e7ebe7] pl-2">
+                <Link
+                  href="/?type=sale#vehicules"
+                  className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#52615a] hover:bg-[#f5f7f4]"
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                    closeMobileMenu();
+                  }}
+                >
+                  Voir les voitures à vendre
+                </Link>
+                <Link
+                  href={publishListingHref}
+                  className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#52615a] hover:bg-[#f5f7f4]"
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                    closeMobileMenu();
+                  }}
+                >
+                  Déposer une annonce
+                </Link>
+              </div>
+            </details>
             <Link
-              href="/#vehicules"
+              href="/?type=rent#vehicules"
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-[#52615a] hover:bg-[#f5f7f4]"
               onClick={closeMobileMenu}
             >
-              Les voitures
-            </Link>
-            <Link
-              href="/#fonctionnement"
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-[#52615a] hover:bg-[#f5f7f4]"
-              onClick={closeMobileMenu}
-            >
-              Vendre
+              À louer
             </Link>
             {isSuspended ? (
               <button
@@ -216,13 +264,6 @@ export default function Navbar() {
                   onClick={closeMobileMenu}
                 >
                   Connexion
-                </Link>
-                <Link
-                  href="/register"
-                  className="mt-1 rounded-xl bg-[#965d72] px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-[#754354]"
-                  onClick={closeMobileMenu}
-                >
-                  Déposer une annonce
                 </Link>
               </>
             )}

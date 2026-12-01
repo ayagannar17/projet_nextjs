@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   ArrowRightIcon,
@@ -72,6 +73,24 @@ const formatPrice = (price: number) =>
   new Intl.NumberFormat("fr-TN").format(price);
 
 export default function Home() {
+  return (
+    <Suspense
+      fallback={
+        <div
+          className="min-h-screen bg-[#f7f8f6]"
+          role="status"
+          aria-label="Chargement des voitures"
+        />
+      }
+    >
+      <HomeContent />
+    </Suspense>
+  );
+}
+
+function HomeContent() {
+  const searchParams = useSearchParams();
+  const searchParamsString = searchParams.toString();
   const { data: session, status } = useSession();
   const [searchTerm, setSearchTerm] = useState("");
   const [offerType, setOfferType] =
@@ -146,7 +165,7 @@ export default function Home() {
   );
 
   useEffect(() => {
-    const urlSearch = new URLSearchParams(window.location.search);
+    const urlSearch = new URLSearchParams(searchParamsString);
     const parsedCriteria = parseVehicleSearchCriteria(
       Object.fromEntries(urlSearch.entries()),
     );
@@ -171,11 +190,9 @@ export default function Home() {
     }
 
     const initialPage = Number(urlSearch.get("page"));
-    if (Number.isInteger(initialPage) && initialPage > 0) {
-      setPage(initialPage);
-    }
+    setPage(Number.isInteger(initialPage) && initialPage > 0 ? initialPage : 1);
     setFiltersInitialized(true);
-  }, []);
+  }, [searchParamsString]);
 
   useEffect(() => {
     if (!filtersInitialized) return;
