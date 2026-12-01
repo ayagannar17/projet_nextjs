@@ -45,6 +45,7 @@ export default function AdminVehicleManager() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [replacingDemos, setReplacingDemos] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -169,6 +170,44 @@ export default function AdminVehicleManager() {
     }
   };
 
+  const replaceDemoVehicles = async () => {
+    if (
+      !window.confirm(
+        "Supprimer les anciennes annonces d’exemple et installer le nouveau catalogue ? Seules les annonces d’exemple identifiées seront remplacées; les annonces personnelles ne seront pas modifiées. Les exemples liés à des locations seront conservés ou masqués pour protéger leur historique.",
+      )
+    ) {
+      return;
+    }
+
+    setReplacingDemos(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/admin/demo-vehicles", {
+        method: "POST",
+      });
+      const result: { message?: string } = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Impossible de remplacer les annonces d’exemple.",
+        );
+      }
+
+      await loadVehicles();
+      setNotice(
+        result.message || "Le catalogue d’exemple a été remplacé.",
+      );
+    } catch (replaceError) {
+      setError(
+        replaceError instanceof Error
+          ? replaceError.message
+          : "Impossible de remplacer les annonces d’exemple.",
+      );
+    } finally {
+      setReplacingDemos(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-12 lg:px-10">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -184,6 +223,19 @@ export default function AdminVehicleManager() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void replaceDemoVehicles()}
+            disabled={replacingDemos || loading}
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#dce3dc] bg-white px-4 text-sm font-semibold text-[#965d72] transition hover:bg-[#f1f5f0] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <ArrowPathIcon
+              className={`h-4 w-4 ${replacingDemos ? "animate-spin" : ""}`}
+            />
+            {replacingDemos
+              ? "Remplacement..."
+              : "Remplacer les anciennes démos"}
+          </button>
           <Link
             href="/admin/utilisateurs"
             className="inline-flex h-11 items-center rounded-xl border border-[#dce3dc] bg-white px-4 text-sm font-semibold text-[#965d72] transition hover:bg-[#f1f5f0]"

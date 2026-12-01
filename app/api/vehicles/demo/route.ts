@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import {
   demoVehicles,
+  retiredDemoKeys,
   WALLYS_DEMO_KEY,
 } from "@/lib/demo-vehicles";
 import { getAuthenticatedUserEmail } from "@/lib/session";
@@ -24,10 +25,7 @@ export async function POST() {
       make: /^Wallys$/i,
       model: /^Izis$/i,
       moderationStatus: { $ne: "hidden" },
-      $or: [
-        { demoKey: { $exists: false } },
-        { demoKey: WALLYS_DEMO_KEY },
-      ],
+      demoKey: { $nin: [...retiredDemoKeys] },
     })
       .select("_id sellerEmail demoKey createdAt")
       .sort({ createdAt: 1, _id: 1 })
@@ -85,20 +83,16 @@ export async function POST() {
       });
     }
 
-    const activeDemoKeys = demoVehicles.map(({ demoKey }) => demoKey);
-    const removedOldDemos = await Vehicle.deleteMany({
+    await Vehicle.deleteMany({
       sellerEmail,
-      demoKey: { $exists: true, $nin: activeDemoKeys },
+      demoKey: { $in: retiredDemoKeys },
     });
 
-    const message =
-      `Les annonces d’exemple ont été actualisées. ` +
-      `${removedOldDemos.deletedCount} ancien(s) exemple(s) supprimé(s).` +
-      (duplicateWallysIds.length > 0
-        ? " Le doublon Wallys a aussi été supprimé."
-        : hasExistingWallys || wallysDemos.length > 0
-          ? " Un seul Wallys est conservé."
-          : "");
+    const message = duplicateWallysIds.length > 0
+      ? "Les annonces d’exemple ont été actualisées. Le doublon Wallys a été supprimé."
+      : hasExistingWallys || wallysDemos.length > 0
+        ? "Les annonces d’exemple ont été actualisées. Un seul Wallys est conservé."
+        : "Les annonces d’exemple ont été ajoutées ou actualisées.";
 
     return NextResponse.json(
       {
