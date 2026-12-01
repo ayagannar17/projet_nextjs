@@ -193,4 +193,44 @@ export const vehiclePhotoCredits: VehiclePhotoCredit[] = [
     license: "CC BY-SA 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
   },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/3/39/2023_Opel_Corsa_F_IMG_8477.jpg",
+    vehicle: "Photo d’illustration : Opel Corsa F",
+    author: "Alexander-93 / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:2023_Opel_Corsa_F_IMG_8477.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/d/d9/Fiat_Tipo_Cross_1X7A0340.jpg",
+    vehicle: "Photo d’illustration : Fiat Tipo Cross",
+    author: "Alexander Migl / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Fiat_Tipo_Cross_1X7A0340.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/f/f1/Hyundai_Tucson_%28NX4%29_1X7A0424.jpg",
+    vehicle: "Photo d’illustration : Hyundai Tucson NX4",
+    author: "Alexander Migl / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Hyundai_Tucson_(NX4)_1X7A0424.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/e/ee/SEAT_Arona_135350498.jpg",
+    vehicle: "Photo d’illustration : SEAT Arona",
+    author: "Trop86 / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:SEAT_Arona_135350498.jpg",
+    license: "CC0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+  },
 ];

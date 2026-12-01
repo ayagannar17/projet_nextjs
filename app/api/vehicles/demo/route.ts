@@ -106,6 +106,15 @@ export async function POST() {
         ),
       ),
     );
+    const saleOnlyDemoKeys = demoVehicles
+      .filter(({ listingType }) => listingType === "sale")
+      .map(({ demoKey }) => demoKey);
+    if (saleOnlyDemoKeys.length > 0) {
+      await Vehicle.updateMany(
+        { sellerEmail, demoKey: { $in: saleOnlyDemoKeys } },
+        { $set: { listingType: "sale", dailyRentalPrice: null } },
+      );
+    }
     const removableIds = existingDemoVehicles
       .filter((vehicle) => !protectedIds.has(vehicle._id.toString()))
       .filter((vehicle) => !currentDemoKeys.includes(vehicle.demoKey))

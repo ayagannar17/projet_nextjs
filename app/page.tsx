@@ -784,7 +784,11 @@ export default function Home() {
           <div>
             <p className="text-sm font-semibold text-[#9e5e73]">À la une</p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {hasActiveFilters ? "Résultats de recherche" : "Des voitures à découvrir"}
+              {offerType === "rent"
+                ? "Voitures à louer"
+                : hasActiveFilters
+                  ? "Résultats de recherche"
+                  : "Des voitures à découvrir"}
             </h2>
             <p className="mt-2 text-sm text-[#66736d]">
               {formatPrice(resultCount)}{" "}
@@ -792,20 +796,38 @@ export default function Home() {
               {catalogLoading ? " · Mise à jour..." : ""}
             </p>
           </div>
-          {isDemoCatalog && (
-            <div className="flex flex-col items-start gap-2 rounded-2xl bg-[#f7e9ef] p-4 text-sm text-[#805064] sm:items-end">
-              <p>
-                Aperçu de démonstration : vérifiez et complétez ces informations
-                avant toute publication.
-              </p>
-              <Link
-                href={demoListingHref}
-                className="font-semibold underline underline-offset-2"
-              >
-                Publier les annonces dans « Mes annonces »
-              </Link>
-            </div>
-          )}
+          <div className="flex flex-col items-start gap-3 sm:items-end">
+            <button
+              type="button"
+              onClick={() => {
+                setOfferType((current) =>
+                  current === "rent" ? "sale" : "rent",
+                );
+                setPage(1);
+              }}
+              aria-pressed={offerType === "rent"}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#965d72] px-4 text-sm font-semibold text-white transition hover:bg-[#754354]"
+            >
+              <TruckIcon className="h-4 w-4" />
+              {offerType === "rent"
+                ? "Voir les voitures à vendre"
+                : "Voir les voitures à louer"}
+            </button>
+            {isDemoCatalog && (
+              <div className="flex flex-col items-start gap-2 rounded-2xl bg-[#f7e9ef] p-4 text-sm text-[#805064] sm:items-end">
+                <p>
+                  Aperçu de démonstration : vérifiez et complétez ces
+                  informations avant toute publication.
+                </p>
+                <Link
+                  href={demoListingHref}
+                  className="font-semibold underline underline-offset-2"
+                >
+                  Publier les annonces dans « Mes annonces »
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
 
         {catalogError && (

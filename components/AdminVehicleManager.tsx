@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowPathIcon,
+  CalendarDaysIcon,
   MagnifyingGlassIcon,
   TruckIcon,
 } from "@heroicons/react/24/outline";
@@ -182,7 +183,7 @@ export default function AdminVehicleManager() {
   const replaceDemoVehicles = async () => {
     if (
       !window.confirm(
-        "Supprimer les anciennes annonces d’exemple identifiées (y compris celles marquées comme données de démonstration sans clé), puis installer le nouveau catalogue ? Les annonces personnelles ne seront pas modifiées. Les exemples ayant un historique de location seront conservés et masqués.",
+        "Mettre à jour le catalogue ? Les voitures de vente resteront réservées à la vente et quatre autres modèles seront ajoutés uniquement à la location. Les anciennes démos et copies seront masquées, pas supprimées. Les annonces personnelles et l’historique des locations seront conservés.",
       )
     ) {
       return;
@@ -204,7 +205,7 @@ export default function AdminVehicleManager() {
 
       await loadVehicles();
       setNotice(
-        result.message || "Le catalogue d’exemple a été remplacé.",
+        result.message || "Le catalogue de vente et de location a été séparé.",
       );
     } catch (replaceError) {
       setError(
@@ -234,6 +235,19 @@ export default function AdminVehicleManager() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            onClick={() => {
+              setFilter("all");
+              setOfferFilter("rent");
+              setSearch("");
+            }}
+            aria-pressed={offerFilter === "rent"}
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#eef4ec] px-4 text-sm font-semibold text-[#234735] transition hover:bg-[#dcebd8]"
+          >
+            <CalendarDaysIcon className="h-4 w-4" />
+            Voitures à louer
+          </button>
+          <button
+            type="button"
             onClick={() => void replaceDemoVehicles()}
             disabled={replacingDemos || loading}
             className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#dce3dc] bg-white px-4 text-sm font-semibold text-[#965d72] transition hover:bg-[#f1f5f0] disabled:cursor-not-allowed disabled:opacity-60"
@@ -242,8 +256,8 @@ export default function AdminVehicleManager() {
               className={`h-4 w-4 ${replacingDemos ? "animate-spin" : ""}`}
             />
             {replacingDemos
-              ? "Remplacement..."
-              : "Remplacer les anciennes démos"}
+              ? "Mise à jour..."
+              : "Séparer vente et location"}
           </button>
           <Link
             href="/admin/utilisateurs"

@@ -73,9 +73,6 @@ export async function POST() {
         (vehicle.rentalReservations?.length ?? 0) > 0 ||
         vehiclesWithRentalHistory.has(vehicle._id.toString()),
     );
-    const protectedIds = new Set(
-      protectedVehicles.map((vehicle) => vehicle._id.toString()),
-    );
     const protectedCurrentKeys = new Set(
       protectedVehicles
         .filter(
@@ -110,44 +107,53 @@ export async function POST() {
         ),
       ),
     );
-
-    const removableIds = existingDemoVehicles
-      .filter((vehicle) => !protectedIds.has(vehicle._id.toString()))
-      .filter(
-        (vehicle) =>
-          !(
-            vehicle.sellerEmail === canonicalSellerEmail &&
-            currentDemoKeys.includes(vehicle.demoKey)
-          ),
-      )
-      .map(({ _id }) => _id);
-    const deleteResult = removableIds.length
-      ? await Vehicle.deleteMany({ _id: { $in: removableIds } })
-      : { deletedCount: 0 };
-
-    const protectedLegacyIds = protectedVehicles
-      .filter(
-        (vehicle) =>
-          vehicle.sellerEmail !== canonicalSellerEmail ||
-          !currentDemoKeys.includes(vehicle.demoKey),
-      )
-      .map(({ _id }) => _id);
-    if (protectedLegacyIds.length > 0) {
+    const saleOnlyDemoKeys = demoVehicles
+      .filter(({ listingType }) => listingType === "sale")
+      .map(({ demoKey }) => demoKey);
+    if (saleOnlyDemoKeys.length > 0) {
       await Vehicle.updateMany(
-        { _id: { $in: protectedLegacyIds } },
+        {
+          sellerEmail: canonicalSellerEmail,
+          demoKey: { $in: saleOnlyDemoKeys },
+        },
+        { $set: { listingType: "sale", dailyRentalPrice: null } },
+      );
+    }
+
+    const currentDemoKeySet = new Set(currentDemoKeys);
+    const normalizedLegacyMarker =
+      LEGACY_DEMO_DESCRIPTION_MARKER.toLocaleLowerCase("fr");
+    const idsToArchive = existingDemoVehicles
+      .filter((vehicle) => {
+        const isCurrentDemo =
+          vehicle.demoKey && currentDemoKeySet.has(vehicle.demoKey);
+        const hasLegacyDescription = vehicle.description
+          .toLocaleLowerCase("fr")
+          .includes(normalizedLegacyMarker);
+        return (
+          vehicle.sellerEmail !== canonicalSellerEmail ||
+          !isCurrentDemo ||
+          hasLegacyDescription
+        );
+      })
+      .map(({ _id }) => _id);
+    if (idsToArchive.length > 0) {
+      await Vehicle.updateMany(
+        { _id: { $in: idsToArchive } },
         { $set: { moderationStatus: "hidden" } },
       );
     }
 
     const totalCurrentExamples = demoVehicles.length;
     const protectedCount = protectedVehicles.length;
+    const installedCount = totalCurrentExamples - protectedCurrentKeys.size;
     return NextResponse.json({
       message:
         protectedCount > 0
-          ? `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées. ${totalCurrentExamples - protectedCurrentKeys.size} annonces récentes installées. ${protectedCount} annonce(s) ayant un historique de location ont été conservées et les anciennes masquées.`
-          : `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées et ${totalCurrentExamples} annonces récentes installées.`,
-      deleted: deleteResult.deletedCount,
-      installed: totalCurrentExamples - protectedCurrentKeys.size,
+          ? `${installedCount} annonces séparées entre vente et location ont été installées. ${idsToArchive.length} anciennes démos ou copies ont été masquées, et ${protectedCount} annonce(s) avec historique conservées.`
+          : `${installedCount} annonces séparées entre vente et location ont été installées. ${idsToArchive.length} anciennes démos ou copies ont été masquées.`,
+      hidden: idsToArchive.length,
+      installed: installedCount,
       protected: protectedCount,
     });
   } catch (error) {
