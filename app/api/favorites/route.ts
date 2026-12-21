@@ -5,7 +5,10 @@ import { getAuthenticatedUserEmail } from "@/lib/session";
 import Favorite from "@/models/Favorite";
 import { getEffectiveVehicleOffer } from "@/lib/vehicle-validation";
 import Vehicle from "@/models/Vehicle";
-import { retiredDemoKeys } from "@/lib/demo-vehicles";
+import {
+  getDemoVehicleImageUrl,
+  retiredDemoKeys,
+} from "@/lib/demo-vehicles";
 
 export const runtime = "nodejs";
 
@@ -55,7 +58,10 @@ export async function GET() {
             price: vehicle.price ?? null,
             location: vehicle.location,
             description: vehicle.description,
-            imageUrl: vehicle.imageUrl ?? "",
+            imageUrl: getDemoVehicleImageUrl(
+              vehicle.demoKey,
+              vehicle.imageUrl,
+            ),
             demoKey: vehicle.demoKey,
             createdAt: vehicle.createdAt,
             favoritedAt: favorite.createdAt,

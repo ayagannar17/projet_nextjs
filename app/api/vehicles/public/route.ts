@@ -14,14 +14,19 @@ import {
   type VehicleSortOption,
 } from "@/lib/vehicle-search";
 import {
+  demoVehicles,
+  getDemoVehicleImageUrl,
   retiredDemoKeys,
-  WALLYS_DEMO_KEY,
 } from "@/lib/demo-vehicles";
 import Vehicle from "@/models/Vehicle";
 
 export const runtime = "nodejs";
 
 type PublicVehicleFilter = {
+  $or?: (
+    | { imageUrl: { $exists: true; $nin: (string | null)[] } }
+    | { demoKey: { $in: string[] } }
+  )[];
   _id?: { $in?: string[]; $nin?: string[] };
   moderationStatus: { $nin: ("hidden" | "pending")[] };
   make?: RegExp;
@@ -237,42 +242,23 @@ export async function GET(request: Request) {
   try {
     const userEmail = await getAuthenticatedUserEmail();
     await connectDB();
-    const wallysListings = await Vehicle.find({
-      make: /^Wallys$/i,
-      model: /^Izis$/i,
-      moderationStatus: { $nin: ["hidden", "pending"] },
-      demoKey: { $nin: [...retiredDemoKeys] },
-    })
-      .select("_id demoKey createdAt")
-      .sort({ createdAt: 1, _id: 1 })
-      .lean();
-    const hasExistingWallys = wallysListings.some(
-      (vehicle) => !vehicle.demoKey,
-    );
-    const wallysDemos = wallysListings.filter(
-      (vehicle) => vehicle.demoKey === WALLYS_DEMO_KEY,
-    );
-    const duplicateWallysIds = hasExistingWallys
-      ? wallysDemos.map((vehicle) => vehicle._id.toString())
-      : wallysDemos.slice(1).map((vehicle) => vehicle._id.toString());
-
-    if (duplicateWallysIds.length > 0) {
-      filter._id = {
-        ...filter._id,
-        $nin: duplicateWallysIds,
-      };
-    }
-
+    const demoKeysWithPhotos = demoVehicles
+      .filter(({ imageUrl }) => imageUrl.trim().length > 0)
+      .map(({ demoKey }) => demoKey);
+    const publicImageFilter: NonNullable<PublicVehicleFilter["$or"]> = [
+      { imageUrl: { $exists: true, $nin: ["", null] } },
+      { demoKey: { $in: demoKeysWithPhotos } },
+    ];
+    filter.$or = publicImageFilter;
     const baseFilter: PublicVehicleFilter = {
       moderationStatus: { $nin: ["hidden", "pending"] },
       demoKey: { $nin: [...retiredDemoKeys] },
+      $or: publicImageFilter,
     };
-    if (duplicateWallysIds.length > 0) {
-      baseFilter._id = { $nin: duplicateWallysIds };
-    }
     const realCatalogFilter = {
       moderationStatus: { $nin: ["hidden", "pending"] },
       demoKey: { $exists: false },
+      $or: publicImageFilter,
     };
     const [total, catalogTotal, realCatalogTotal, vehicles] = await Promise.all([
       Vehicle.countDocuments(filter),
@@ -293,6 +279,7 @@ export async function GET(request: Request) {
         ({ _id, sellerEmail, soldByPurchaseRequestId, ...vehicle }) => ({
           ...vehicle,
           id: _id.toString(),
+          imageUrl: getDemoVehicleImageUrl(vehicle.demoKey, vehicle.imageUrl),
           isSold: Boolean(soldByPurchaseRequestId),
           isOwnListing: Boolean(
             userEmail &&

@@ -15,8 +15,10 @@ import CompareToggle from "@/components/CompareToggle";
 import ReviewSection from "@/components/ReviewSection";
 import RentalRequestForm from "@/components/RentalRequestForm";
 import PurchaseRequestForm from "@/components/PurchaseRequestForm";
+import VehiclePriceEstimateCard from "@/components/VehiclePriceEstimateCard";
 import { authOptions } from "@/lib/auth";
 import connectDB from "@/lib/db";
+import { getDemoVehicleImageUrl } from "@/lib/demo-vehicles";
 import {
   getEffectiveVehicleOffer,
   isVehicleEligibleForRental,
@@ -53,7 +55,7 @@ export default async function VehicleDetailsPage({
     moderationStatus: { $nin: ["hidden", "pending"] },
   })
     .select(
-      "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey createdAt sellerEmail rentalReservations moderationStatus soldByPurchaseRequestId",
+      "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey priceEstimate createdAt sellerEmail rentalReservations moderationStatus soldByPurchaseRequestId",
     )
     .lean();
 
@@ -75,7 +77,7 @@ export default async function VehicleDetailsPage({
     if (hasAcceptedPurchase || hasConfirmedRental) {
       vehicle = await Vehicle.findById(id)
         .select(
-          "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey createdAt sellerEmail rentalReservations moderationStatus soldByPurchaseRequestId",
+          "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey priceEstimate createdAt sellerEmail rentalReservations moderationStatus soldByPurchaseRequestId",
         )
         .lean();
     }
@@ -84,14 +86,18 @@ export default async function VehicleDetailsPage({
   if (!vehicle) {
     notFound();
   }
-  const { listingType, dailyRentalPrice } = getEffectiveVehicleOffer(vehicle);
-  const salePrice = vehicle.price ?? null;
-  const isSold = Boolean(vehicle.soldByPurchaseRequestId);
+  const imageUrl = getDemoVehicleImageUrl(vehicle.demoKey, vehicle.imageUrl);
   const isSeller = Boolean(
     userEmail &&
       !vehicle.demoKey &&
       vehicle.sellerEmail.toLowerCase() === userEmail,
   );
+  if (!imageUrl && !isSeller && !hasAcceptedPurchase && !hasConfirmedRental) {
+    notFound();
+  }
+  const { listingType, dailyRentalPrice } = getEffectiveVehicleOffer(vehicle);
+  const salePrice = vehicle.price ?? null;
+  const isSold = Boolean(vehicle.soldByPurchaseRequestId);
   const isFavorite = userEmail
     ? Boolean(
         await Favorite.exists({
@@ -121,6 +127,71 @@ export default async function VehicleDetailsPage({
       Icon: Cog6ToothIcon,
     },
   ];
+  if (vehicle.priceEstimate) {
+    const estimate = vehicle.priceEstimate;
+    specifications.push(
+      ...(estimate.reference.datasetId !== undefined
+        ? [
+            {
+              label: "ID de la ligne CSV",
+              value: String(estimate.reference.datasetId),
+              Icon: ChartBarIcon,
+            },
+            ...(estimate.reference.datasetPrice !== undefined
+              ? [
+                  {
+                    label: "Prix CSV d’origine (devise non précisée)",
+                    value: formatNumber(estimate.reference.datasetPrice),
+                    Icon: ChartBarIcon,
+                  },
+                ]
+              : []),
+          ]
+        : []),
+      { label: "Catégorie CSV", value: estimate.category, Icon: TruckIcon },
+      {
+        label: "Intérieur cuir",
+        value: estimate.leatherInterior === "Yes" ? "Oui" : "Non",
+        Icon: Cog6ToothIcon,
+      },
+      {
+        label: "Volume moteur",
+        value: `${estimate.engineVolume.toLocaleString("fr-FR")} L${estimate.turbo ? " Turbo" : ""}`,
+        Icon: Cog6ToothIcon,
+      },
+      {
+        label: "Cylindres",
+        value: String(estimate.cylinders),
+        Icon: Cog6ToothIcon,
+      },
+      {
+        label: "Boîte du modèle",
+        value: estimate.gearboxType,
+        Icon: Cog6ToothIcon,
+      },
+      {
+        label: "Transmission intégrale",
+        value: estimate.driveWheels,
+        Icon: TruckIcon,
+      },
+      { label: "Portes", value: estimate.doors, Icon: TruckIcon },
+      { label: "Volant", value: estimate.wheel, Icon: Cog6ToothIcon },
+      { label: "Couleur", value: estimate.color, Icon: TruckIcon },
+      {
+        label: "Airbags",
+        value: String(estimate.airbags),
+        Icon: BoltIcon,
+      },
+      {
+        label: "Levy du CSV",
+        value:
+          estimate.levy === null
+            ? "Non renseigné (781 utilisé par défaut)"
+            : formatNumber(estimate.levy),
+        Icon: ChartBarIcon,
+      },
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f7f8f6]">
@@ -137,15 +208,15 @@ export default async function VehicleDetailsPage({
           <section className="overflow-hidden rounded-3xl border border-[#e7ebe7] bg-white">
             <div
               role="img"
-              aria-label={`Photo de ${vehicle.make} ${vehicle.model}`}
+              aria-label={`Photo d’illustration de ${vehicle.make} ${vehicle.model}`}
               className="relative flex h-64 items-center justify-center bg-cover bg-center sm:h-96"
               style={{
-                backgroundImage: vehicle.imageUrl
-                  ? `url("${vehicle.imageUrl}")`
+                backgroundImage: imageUrl
+                  ? `url("${imageUrl}")`
                   : "linear-gradient(135deg, #805064, #d4a0b0)",
               }}
             >
-              {!vehicle.imageUrl && (
+              {!imageUrl && (
                 <>
                   <span className="flex h-24 w-24 items-center justify-center rounded-3xl bg-white/15">
                     <TruckIcon
@@ -271,6 +342,28 @@ export default async function VehicleDetailsPage({
               Ajoutez ce véhicule à vos favoris, comparez-le ou consultez les
               retours de la communauté.
             </p>
+            {listingType !== "rent" && (
+              <VehiclePriceEstimateCard
+                key={id}
+                vehicle={{
+                  manufacturer: vehicle.make,
+                  model: vehicle.model,
+                  year: vehicle.year,
+                  mileage: vehicle.mileage,
+                  fuel: vehicle.fuel,
+                  transmission: vehicle.transmission,
+                  priceEstimate: vehicle.priceEstimate,
+                }}
+              />
+            )}
+            {vehicle.moderationStatus !== "hidden" && listingType !== "rent" && (
+              <Link
+                href={`/voitures/${id}/estimer`}
+                className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#dce3dc] px-4 py-2 text-sm font-semibold text-[#805064] transition hover:bg-[#f7f8f6] focus:outline-none focus:ring-2 focus:ring-[#9e5e73] focus:ring-offset-2"
+              >
+                Estimer le prix
+              </Link>
+            )}
             {vehicle.moderationStatus !== "hidden" &&
               listingType !== "rent" &&
               salePrice !== null &&

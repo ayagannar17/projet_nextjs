@@ -16,6 +16,7 @@ export default function VehicleCardActions({
   isOwnListing,
 }: VehicleCardActionsProps) {
   const detailHref = `/voitures/${vehicleId}#demande-${offerType === "sale" ? "achat" : "location"}`;
+  const estimateHref = `/voitures/${vehicleId}/estimer`;
 
   if (isSold) {
     return (
@@ -27,6 +28,14 @@ export default function VehicleCardActions({
         >
           Vendue · demandes désactivées
         </button>
+        {offerType === "sale" && (
+          <Link
+            href={estimateHref}
+            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#dce3dc] px-4 py-2 text-sm font-semibold text-[#805064] transition hover:bg-[#f7f8f6]"
+          >
+            Estimer le prix
+          </Link>
+        )}
         <Link
           href={`/voitures/${vehicleId}#avis`}
           className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#dce3dc] px-4 py-2 text-sm font-semibold text-[#805064] transition hover:bg-[#f7f8f6]"
@@ -39,9 +48,17 @@ export default function VehicleCardActions({
 
   if (isOwnListing) {
     return (
-      <p className="mt-4 border-t border-[#edf0ed] pt-4 text-sm font-medium text-[#66736d]">
-        Votre annonce
-      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0ed] pt-4">
+        <p className="text-sm font-medium text-[#66736d]">Votre annonce</p>
+        {offerType === "sale" && (
+          <Link
+            href={estimateHref}
+            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#dce3dc] px-4 py-2 text-sm font-semibold text-[#805064] transition hover:bg-[#f7f8f6]"
+          >
+            Estimer le prix
+          </Link>
+        )}
+      </div>
     );
   }
 
@@ -54,6 +71,14 @@ export default function VehicleCardActions({
         >
           {offerType === "sale" ? "Demander l’achat" : "Choisir les dates"}
         </Link>
+        {offerType === "sale" && (
+          <Link
+            href={estimateHref}
+            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#dce3dc] px-4 py-2 text-sm font-semibold text-[#805064] transition hover:bg-[#f7f8f6]"
+          >
+            Estimer le prix
+          </Link>
+        )}
         <Link
           href={`/voitures/${vehicleId}#avis`}
           className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#dce3dc] px-4 py-2 text-sm font-semibold text-[#805064] transition hover:bg-[#f7f8f6]"

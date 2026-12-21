@@ -3,6 +3,7 @@ import { getAdminAccess } from "@/lib/admin-access";
 import connectDB from "@/lib/db";
 import {
   demoVehicles,
+  getDemoVehicleImageUrl,
   LEGACY_DEMO_DESCRIPTION_MARKER,
   retiredDemoKeys,
 } from "@/lib/demo-vehicles";
@@ -72,10 +73,15 @@ export async function GET() {
 
     return NextResponse.json(
       displayableVehicles.map(({ _id, ...vehicle }) => {
+        const imageUrl = getDemoVehicleImageUrl(
+          vehicle.demoKey,
+          vehicle.imageUrl,
+        );
         delete vehicle.demoKey;
         return {
           ...vehicle,
           id: _id.toString(),
+          imageUrl,
           ...getEffectiveVehicleOffer(vehicle),
           price: vehicle.price ?? null,
           moderationStatus: isVehicleModerationStatus(

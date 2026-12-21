@@ -14,7 +14,10 @@ import {
 import FavoriteToggle from "@/components/FavoriteToggle";
 import CompareToggle from "@/components/CompareToggle";
 import VehicleCardActions from "@/components/VehicleCardActions";
-import { demoVehicles } from "@/lib/demo-vehicles";
+import {
+  demoVehicles,
+  KIA_PICANTO_IMAGE_URL,
+} from "@/lib/demo-vehicles";
 import { getDemoFavoriteIds } from "@/lib/demo-favorites";
 import {
   vehicleFuels,
@@ -65,14 +68,16 @@ type CatalogVehicle = {
   hasDetails: boolean;
 };
 
-const vehicles: CatalogVehicle[] = demoVehicles.map((vehicle) => ({
-  ...vehicle,
-  id: `demo:${vehicle.demoKey}`,
-  imageAlt: `Photo de démonstration : ${vehicle.make} ${vehicle.model}`,
-  isSold: false,
-  isOwnListing: false,
-  hasDetails: false,
-}));
+const vehicles: CatalogVehicle[] = demoVehicles
+  .filter((vehicle) => vehicle.imageUrl.trim().length > 0)
+  .map((vehicle) => ({
+    ...vehicle,
+    id: `demo:${vehicle.demoKey}`,
+    imageAlt: `Photo d’illustration : ${vehicle.make} ${vehicle.model}`,
+    isSold: false,
+    isOwnListing: false,
+    hasDetails: false,
+  }));
 
 const formatPrice = (price: number) =>
   new Intl.NumberFormat("fr-TN").format(price);
@@ -257,7 +262,7 @@ function HomeContent() {
           ? result.map((vehicle) => ({
               ...vehicle,
               imageUrl: vehicle.imageUrl ?? "",
-              imageAlt: `${vehicle.make} ${vehicle.model}`,
+              imageAlt: `Photo d’illustration : ${vehicle.make} ${vehicle.model}`,
               hasDetails: true,
             }))
           : vehicles;
@@ -461,11 +466,11 @@ function HomeContent() {
             <div className="relative overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#603b4b] p-3 shadow-2xl shadow-black/20">
               <div
                 role="img"
-                aria-label="Wallys Izis photographiée à Nabeul en Tunisie"
+                aria-label="Photo d’illustration : Kia Picanto"
                 className="h-64 rounded-[1.15rem] bg-cover bg-center sm:h-80"
                 style={{
                   backgroundImage:
-                    "linear-gradient(180deg, transparent 45%, rgba(12, 31, 26, .72)), url('https://upload.wikimedia.org/wikipedia/commons/d/d4/Wallys_car_Izis%2C_Nabeul%2C_1_avril_2021.jpg')",
+                    `linear-gradient(180deg, transparent 45%, rgba(12, 31, 26, .72)), url('${KIA_PICANTO_IMAGE_URL}')`,
                 }}
               >
                 <div className="flex h-full flex-col justify-end p-5 sm:p-6">

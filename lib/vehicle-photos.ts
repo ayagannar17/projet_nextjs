@@ -9,6 +9,84 @@ export type VehiclePhotoCredit = {
 
 export const vehiclePhotoCredits: VehiclePhotoCredit[] = [
   {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Lexus_RX450h_test_Sweden.jpg/1280px-Lexus_RX450h_test_Sweden.jpg",
+    vehicle: "Photo d’illustration : Lexus RX 450h",
+    author: "Anders Dahnielson / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Lexus_RX450h_test_Sweden.jpg",
+    license: "CC BY-SA 2.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/2.0/",
+  },
+  {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/20140525_Renault_Samsung_QM3_02.jpg/1280px-20140525_Renault_Samsung_QM3_02.jpg",
+    vehicle: "Photo d’illustration : Renault Samsung QM3 noire",
+    author: "Chu / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:20140525_Renault_Samsung_QM3_02.jpg",
+    license: "CC BY-SA 3.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+  },
+  {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/2/2e/2012_Chevrolet_Equinox_Black.jpg",
+    vehicle: "Photo d’illustration : Chevrolet Equinox noire",
+    author: "Ryan Daniel / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:2012_Chevrolet_Equinox_Black.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl: "https://live.staticflickr.com/4105/4968743171_1dab09468e_b.jpg",
+    vehicle: "Photo d’illustration : BMW 535i",
+    author: "nakhon100 / Flickr",
+    sourceUrl: "https://www.flickr.com/photos/8058098@N07/4968743171",
+    license: "CC BY 2.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+  },
+  {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Kia_Morning_TA_Galaxy_Black_%281%29.jpg/1280px-Kia_Morning_TA_Galaxy_Black_%281%29.jpg",
+    vehicle: "Photo d’illustration : Kia Picanto (Kia Morning TA)",
+    author: "Damian B Oh / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Kia_Morning_TA_Galaxy_Black_(1).jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/2009_Toyota_Prius_%28ZVW30R%29_liftback_%282011-12-06%29_01.jpg/1280px-2009_Toyota_Prius_%28ZVW30R%29_liftback_%282011-12-06%29_01.jpg",
+    vehicle: "Photo d’illustration : Toyota Prius",
+    author: "OSX / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:2009_Toyota_Prius_(ZVW30R)_liftback_(2011-12-06)_01.jpg",
+    license: "Domaine public",
+    licenseUrl: "https://commons.wikimedia.org/wiki/Commons:Public_domain",
+  },
+  {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/2013_Nissan_Juke_SL_AWD_in_Sapphire_Black%2C_Front_Left%2C_05-13-2022.jpg/1280px-2013_Nissan_Juke_SL_AWD_in_Sapphire_Black%2C_Front_Left%2C_05-13-2022.jpg",
+    vehicle: "Photo d’illustration : Nissan Juke",
+    author: "Elise240SX / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:2013_Nissan_Juke_SL_AWD_in_Sapphire_Black,_Front_Left,_05-13-2022.jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Audi_Q7_3.6_quattro_4L_Night_Black_%285%29.jpg/1280px-Audi_Q7_3.6_quattro_4L_Night_Black_%285%29.jpg",
+    vehicle: "Photo d’illustration : Audi Q7",
+    author: "Damian B Oh / Wikimedia Commons",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:Audi_Q7_3.6_quattro_4L_Night_Black_(5).jpg",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
     imageUrl: "/vehicles/peugeot-3008.jpg",
     vehicle: "Ancien visuel de démonstration : Peugeot 3008",
     author: "VulcanSphere / Wikimedia Commons",
