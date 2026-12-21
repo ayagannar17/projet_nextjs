@@ -13,6 +13,7 @@ import {
 type VehicleRecord = VehicleInput & {
   sellerEmail: string;
   demoKey?: string;
+  soldByPurchaseRequestId?: mongoose.Types.ObjectId;
   rentalReservations: {
     bookingId: mongoose.Types.ObjectId;
     startDate: Date;
@@ -77,6 +78,10 @@ const VehicleSchema = new Schema<VehicleRecord>(
     description: { type: String, required: true, trim: true, maxlength: 2000 },
     imageUrl: { type: String, trim: true, maxlength: 2048, default: "" },
     demoKey: { type: String, trim: true, maxlength: 50 },
+    soldByPurchaseRequestId: {
+      type: Schema.Types.ObjectId,
+      ref: "PurchaseRequest",
+    },
     rentalReservations: { type: [RentalReservationSchema], default: [] },
     moderationStatus: {
       type: String,
@@ -110,6 +115,7 @@ if (
   (!cachedVehicleModel.schema.path("demoKey") ||
     !cachedVehicleModel.schema.path("listingType") ||
     !cachedVehicleModel.schema.path("dailyRentalPrice") ||
+  !cachedVehicleModel.schema.path("soldByPurchaseRequestId") ||
   !cachedVehicleModel.schema.path("rentalReservations") ||
   !cachedModerationSupportsPending)
 ) {

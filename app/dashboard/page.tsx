@@ -33,9 +33,18 @@ const upcomingFeatures = [
     href: "/dashboard/annonces",
   },
   {
+    title: "Mes demandes d’achat",
+    description:
+      "Suivez les demandes d’achat envoyées et laissez un avis après acceptation.",
+    Icon: ClipboardDocumentListIcon,
+    available: true,
+    href: "/dashboard/achats",
+    customerOnly: true,
+  },
+  {
     title: "Mes locations",
     description:
-      "Suivez vos demandes de location et répondez aux demandes reçues.",
+      "Suivez vos demandes et consultez les périodes de location approuvées.",
     Icon: CalendarDaysIcon,
     available: true,
     href: "/dashboard/locations",

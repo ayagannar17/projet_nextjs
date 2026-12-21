@@ -60,12 +60,29 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     await connectDB();
     const vehicle = await Vehicle.findByIdAndUpdate(
-      id,
+      {
+        _id: id,
+        ...(moderationStatus === "hidden"
+          ? {}
+          : { soldByPurchaseRequestId: { $exists: false } }),
+      },
       { moderationStatus },
       { new: true, runValidators: true },
     ).select("moderationStatus");
 
     if (!vehicle) {
+      if (moderationStatus !== "hidden") {
+        const soldVehicle = await Vehicle.exists({
+          _id: id,
+          soldByPurchaseRequestId: { $exists: true },
+        });
+        if (soldVehicle) {
+          return NextResponse.json(
+            { message: "Une annonce vendue ne peut pas être réactivée." },
+            { status: 409 },
+          );
+        }
+      }
       return NextResponse.json(
         { message: "Annonce introuvable." },
         { status: 404 },

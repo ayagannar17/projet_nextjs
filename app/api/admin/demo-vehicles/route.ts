@@ -42,7 +42,9 @@ export async function POST() {
         },
       ],
     })
-      .select("_id sellerEmail demoKey rentalReservations description")
+      .select(
+        "_id sellerEmail demoKey rentalReservations description soldByPurchaseRequestId",
+      )
       .sort({ createdAt: 1, _id: 1 })
       .lean();
 
@@ -71,6 +73,7 @@ export async function POST() {
     const protectedVehicles = existingDemoVehicles.filter(
       (vehicle) =>
         (vehicle.rentalReservations?.length ?? 0) > 0 ||
+        Boolean(vehicle.soldByPurchaseRequestId) ||
         vehiclesWithRentalHistory.has(vehicle._id.toString()),
     );
     const protectedCurrentKeys = new Set(
@@ -115,6 +118,7 @@ export async function POST() {
         {
           sellerEmail: canonicalSellerEmail,
           demoKey: { $in: saleOnlyDemoKeys },
+          soldByPurchaseRequestId: { $exists: false },
         },
         { $set: { listingType: "sale", dailyRentalPrice: null } },
       );
@@ -150,7 +154,7 @@ export async function POST() {
     return NextResponse.json({
       message:
         protectedCount > 0
-          ? `${installedCount} annonces séparées entre vente et location ont été installées. ${idsToArchive.length} anciennes démos ou copies ont été masquées, et ${protectedCount} annonce(s) avec historique conservées.`
+          ? `${installedCount} annonces séparées entre vente et location ont été installées. ${idsToArchive.length} anciennes démos ou copies ont été masquées, et ${protectedCount} annonce(s) avec réservation ou vente approuvée conservées.`
           : `${installedCount} annonces séparées entre vente et location ont été installées. ${idsToArchive.length} anciennes démos ou copies ont été masquées.`,
       hidden: idsToArchive.length,
       installed: installedCount,

@@ -78,12 +78,27 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
     }
     const vehicle = await Vehicle.findOneAndUpdate(
-      { _id: id, sellerEmail },
+      {
+        _id: id,
+        sellerEmail,
+        soldByPurchaseRequestId: { $exists: false },
+      },
       { ...result.data, moderationStatus: "pending" },
       { new: true, runValidators: true },
     ).select("-sellerEmail");
 
     if (!vehicle) {
+      const soldVehicle = await Vehicle.exists({
+        _id: id,
+        sellerEmail,
+        soldByPurchaseRequestId: { $exists: true },
+      });
+      if (soldVehicle) {
+        return NextResponse.json(
+          { message: "Cette annonce a déjà été vendue et ne peut plus être modifiée." },
+          { status: 409 },
+        );
+      }
       return NextResponse.json(
         { message: "Annonce introuvable." },
         { status: 404 },
@@ -148,6 +163,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
     const vehicle = await Vehicle.findOneAndDelete({
       _id: id,
       sellerEmail,
+      soldByPurchaseRequestId: { $exists: false },
       rentalReservations: {
         $not: { $elemMatch: { endDate: { $gte: today } } },
       },
@@ -156,6 +172,17 @@ export async function DELETE(_request: Request, context: RouteContext) {
     if (!vehicle) {
       const stillOwned = await Vehicle.exists({ _id: id, sellerEmail });
       if (stillOwned) {
+        const soldVehicle = await Vehicle.exists({
+          _id: id,
+          sellerEmail,
+          soldByPurchaseRequestId: { $exists: true },
+        });
+        if (soldVehicle) {
+          return NextResponse.json(
+            { message: "Cette annonce a déjà été vendue et ne peut plus être supprimée." },
+            { status: 409 },
+          );
+        }
         return NextResponse.json(
           {
             message:

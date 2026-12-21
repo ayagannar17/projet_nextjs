@@ -13,6 +13,7 @@ import {
 } from "@heroicons/react/24/outline";
 import FavoriteToggle from "@/components/FavoriteToggle";
 import CompareToggle from "@/components/CompareToggle";
+import VehicleCardActions from "@/components/VehicleCardActions";
 import { demoVehicles } from "@/lib/demo-vehicles";
 import { getDemoFavoriteIds } from "@/lib/demo-favorites";
 import {
@@ -59,6 +60,8 @@ type CatalogVehicle = {
   imageUrl: string;
   imageAlt: string;
   demoKey?: string;
+  isSold: boolean;
+  isOwnListing: boolean;
   hasDetails: boolean;
 };
 
@@ -66,6 +69,8 @@ const vehicles: CatalogVehicle[] = demoVehicles.map((vehicle) => ({
   ...vehicle,
   id: `demo:${vehicle.demoKey}`,
   imageAlt: `Photo de démonstration : ${vehicle.make} ${vehicle.model}`,
+  isSold: false,
+  isOwnListing: false,
   hasDetails: false,
 }));
 
@@ -248,18 +253,17 @@ function HomeContent() {
         }
 
         const useDemoCatalog = realCatalogCount === 0;
-        setCatalog(
-          useDemoCatalog
-            ? vehicles
-            : result.map((vehicle) => ({
-                ...vehicle,
-                imageUrl: vehicle.imageUrl ?? "",
-                imageAlt: `${vehicle.make} ${vehicle.model}`,
-                hasDetails: true,
-              })),
-        );
+        const catalogVehicles = result.length
+          ? result.map((vehicle) => ({
+              ...vehicle,
+              imageUrl: vehicle.imageUrl ?? "",
+              imageAlt: `${vehicle.make} ${vehicle.model}`,
+              hasDetails: true,
+            }))
+          : vehicles;
+        setCatalog(catalogVehicles);
         setIsDemoCatalog(useDemoCatalog);
-        setTotalResults(matchCount);
+        setTotalResults(result.length ? matchCount : catalogVehicles.length);
       } catch (error) {
         if (!active) return;
         setCatalogError(
@@ -940,7 +944,9 @@ function HomeContent() {
                       </p>
                     </div>
                     <p className="mt-2 text-xs font-semibold text-[#9e5e73]">
-                      {getVehicleOfferLabel(vehicle.listingType)}
+                      {vehicle.isSold
+                        ? "Vendue · indisponible"
+                        : getVehicleOfferLabel(vehicle.listingType)}
                     </p>
                     <div className="mt-5 flex items-center justify-between border-t border-[#edf0ed] pt-4 text-sm text-[#66736d]">
                       <span>{formatPrice(vehicle.mileage)} km</span>
@@ -964,6 +970,14 @@ function HomeContent() {
                       />
                       <CompareToggle vehicleId={vehicle.id} showLabel />
                     </div>
+                    {vehicle.hasDetails && (
+                      <VehicleCardActions
+                        vehicleId={vehicle.id}
+                        offerType={searchCriteria.offerType}
+                        isSold={vehicle.isSold}
+                        isOwnListing={vehicle.isOwnListing}
+                      />
+                    )}
                     {vehicle.hasDetails && (
                       <Link
                         href={`/voitures/${vehicle.id}`}

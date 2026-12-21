@@ -22,6 +22,7 @@ type RentalRequestRecord = {
   dailyRentalPrice: number;
   totalPrice: number;
   status: RentalRequestStatus;
+  etat: 0 | 1;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -51,12 +52,14 @@ const RentalRequestSchema = new Schema<RentalRequestRecord>(
       default: "pending",
       required: true,
     },
+    etat: { type: Number, enum: [0, 1], default: 0, required: true },
   },
   { timestamps: true },
 );
 
 RentalRequestSchema.index({ renterEmail: 1, createdAt: -1 });
 RentalRequestSchema.index({ sellerEmail: 1, status: 1, createdAt: -1 });
+RentalRequestSchema.index({ createdAt: -1 });
 
 export default mongoose.models.RentalRequest ||
   mongoose.model<RentalRequestRecord>("RentalRequest", RentalRequestSchema);

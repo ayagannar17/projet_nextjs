@@ -103,6 +103,14 @@ export default function Navbar() {
                 )}
                 {session.user?.role === "admin" && (
                   <Link
+                    href="/admin/demandes"
+                    className="text-sm font-medium text-[#52615a] transition hover:text-[#965d72]"
+                  >
+                    Demandes
+                  </Link>
+                )}
+                {session.user?.role === "admin" && (
+                  <Link
                     href="/admin/statistiques"
                     className="text-sm font-medium text-[#52615a] transition hover:text-[#965d72]"
                   >
@@ -226,6 +234,15 @@ export default function Navbar() {
                     onClick={closeMobileMenu}
                   >
                     Annonces
+                  </Link>
+                )}
+                {session.user?.role === "admin" && (
+                  <Link
+                    href="/admin/demandes"
+                    className="rounded-lg px-3 py-2.5 text-sm font-medium text-[#52615a] hover:bg-[#f5f7f4]"
+                    onClick={closeMobileMenu}
+                  >
+                    Demandes
                   </Link>
                 )}
                 {session.user?.role === "admin" && (

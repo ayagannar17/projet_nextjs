@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
+import { getAuthenticatedUserEmail } from "@/lib/session";
 import { MAX_COMPARED_VEHICLES } from "@/lib/vehicle-comparison";
 import {
   getEffectiveVehicleOffer,
@@ -234,6 +235,7 @@ export async function GET(request: Request) {
   }
 
   try {
+    const userEmail = await getAuthenticatedUserEmail();
     await connectDB();
     const wallysListings = await Vehicle.find({
       make: /^Wallys$/i,
@@ -278,7 +280,7 @@ export async function GET(request: Request) {
       Vehicle.countDocuments(realCatalogFilter),
       Vehicle.find(filter)
         .select(
-          "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey createdAt",
+          "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey createdAt sellerEmail soldByPurchaseRequestId",
         )
         .sort(requestedIds ? sortOptions.recent : requestedSort)
         .skip(requestedIds ? 0 : (page - 1) * limit)
@@ -287,12 +289,20 @@ export async function GET(request: Request) {
     ]);
 
     return NextResponse.json(
-      vehicles.map(({ _id, ...vehicle }) => ({
-        ...vehicle,
-        id: _id.toString(),
-        ...getEffectiveVehicleOffer(vehicle),
-        price: vehicle.price ?? null,
-      })),
+      vehicles.map(
+        ({ _id, sellerEmail, soldByPurchaseRequestId, ...vehicle }) => ({
+          ...vehicle,
+          id: _id.toString(),
+          isSold: Boolean(soldByPurchaseRequestId),
+          isOwnListing: Boolean(
+            userEmail &&
+              !vehicle.demoKey &&
+              sellerEmail?.toLowerCase() === userEmail,
+          ),
+          ...getEffectiveVehicleOffer(vehicle),
+          price: vehicle.price ?? null,
+        }),
+      ),
       {
         headers: {
           "X-Total-Count": String(total),

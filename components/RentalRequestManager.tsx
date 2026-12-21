@@ -5,8 +5,6 @@ import Link from "next/link";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  CheckIcon,
-  XMarkIcon,
 } from "@heroicons/react/24/outline";
 
 type RentalRequest = {
@@ -22,6 +20,7 @@ type RentalRequest = {
   dailyRentalPrice: number;
   totalPrice: number;
   status: "pending" | "confirmed" | "rejected";
+  etat: 0 | 1;
   createdAt: string;
   role: "seller" | "renter";
   counterpartyEmail: string;
@@ -31,7 +30,7 @@ const formatNumber = (value: number) =>
   new Intl.NumberFormat("fr-TN").format(value);
 
 const statusLabels: Record<RentalRequest["status"], string> = {
-  pending: "En attente du vendeur",
+  pending: "En attente de l’administration",
   confirmed: "Confirmée",
   rejected: "Refusée",
 };
@@ -46,9 +45,7 @@ function formatDate(value: string) {
 export default function RentalRequestManager() {
   const [requests, setRequests] = useState<RentalRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [workingId, setWorkingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
@@ -82,36 +79,6 @@ export default function RentalRequestManager() {
   useEffect(() => {
     void loadRequests();
   }, [loadRequests]);
-
-  const decide = async (
-    rentalRequest: RentalRequest,
-    status: "confirmed" | "rejected",
-  ) => {
-    setWorkingId(rentalRequest.id);
-    setError(null);
-    setNotice(null);
-    try {
-      const response = await fetch("/api/rental-requests", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: rentalRequest.id, status }),
-      });
-      const result: { message?: string } = await response.json();
-      if (!response.ok) {
-        throw new Error(result.message || "Impossible de traiter la demande.");
-      }
-      setNotice(result.message || "La demande a été mise à jour.");
-      await loadRequests();
-    } catch (decisionError) {
-      setError(
-        decisionError instanceof Error
-          ? decisionError.message
-          : "Impossible de traiter la demande.",
-      );
-    } finally {
-      setWorkingId(null);
-    }
-  };
 
   const renderRequest = (rentalRequest: RentalRequest) => (
     <article
@@ -169,28 +136,14 @@ export default function RentalRequestManager() {
               Voir l’annonce
               <ArrowRightIcon className="h-4 w-4" />
             </Link>
-            {rentalRequest.role === "seller" &&
-              rentalRequest.status === "pending" && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void decide(rentalRequest, "confirmed")}
-                    disabled={workingId === rentalRequest.id}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#965d72] px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
-                  >
-                    <CheckIcon className="h-4 w-4" />
-                    Confirmer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void decide(rentalRequest, "rejected")}
-                    disabled={workingId === rentalRequest.id}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#e7c7c0] px-3 py-2 text-sm font-semibold text-[#9a4f23] disabled:opacity-60"
-                  >
-                    <XMarkIcon className="h-4 w-4" />
-                    Refuser
-                  </button>
-                </>
+            {rentalRequest.role === "renter" &&
+              rentalRequest.status === "confirmed" && (
+                <Link
+                  href={`/voitures/${rentalRequest.vehicleId}#avis`}
+                  className="text-sm font-semibold text-[#965d72] underline underline-offset-2 hover:text-[#754354]"
+                >
+                  Donner mon avis
+                </Link>
               )}
           </div>
         </div>
@@ -220,7 +173,8 @@ export default function RentalRequestManager() {
           Mes locations
         </h1>
         <p className="mt-2 text-sm text-[#66736d]">
-          Consultez vos demandes et gérez les demandes reçues pour vos annonces.
+          Consultez vos demandes et les demandes reçues. L’administration
+          confirme ou refuse les périodes de location.
           La location est réservée aux véhicules de l’année en cours ou des
           cinq années-modèles précédentes; les réservations déjà confirmées
           restent honorées.
@@ -242,15 +196,6 @@ export default function RentalRequestManager() {
           </button>
         </div>
       )}
-      {notice && (
-        <p
-          role="status"
-          className="mt-4 rounded-xl border border-[#d6e8d2] bg-[#fcf3f6] p-4 text-sm text-[#805064]"
-        >
-          {notice}
-        </p>
-      )}
-
       {loading ? (
         <div className="mt-6 rounded-2xl border border-[#e7ebe7] bg-white p-8 text-center text-sm text-[#66736d]">
           Chargement des demandes de location...

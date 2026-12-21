@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
+import { getAdminAccess } from "@/lib/admin-access";
 import connectDB from "@/lib/db";
 import { getAuthenticatedUserEmail } from "@/lib/session";
 import { getTunisiaToday, parseDateOnly } from "@/lib/tunisia-dates";
@@ -30,6 +31,7 @@ function serializeRequest(
     dailyRentalPrice: number;
     totalPrice: number;
     status: RentalRequestStatus;
+    etat: 0 | 1;
     createdAt: Date;
   },
   userEmail: string,
@@ -48,6 +50,7 @@ function serializeRequest(
     dailyRentalPrice: request.dailyRentalPrice,
     totalPrice: request.totalPrice,
     status: request.status,
+    etat: request.etat ?? (request.status === "confirmed" ? 1 : 0),
     createdAt: request.createdAt,
     role: isSeller ? "seller" : "renter",
     counterpartyEmail: isSeller ? request.renterEmail : request.sellerEmail,
@@ -152,6 +155,12 @@ export async function POST(request: Request) {
         { status: 404 },
       );
     }
+    if (vehicle.soldByPurchaseRequestId) {
+      return NextResponse.json(
+        { message: "Ce véhicule a été vendu et n’accepte plus de demandes." },
+        { status: 409 },
+      );
+    }
     if (!isVehicleEligibleForRental(vehicle.year)) {
       return NextResponse.json(
         {
@@ -161,7 +170,7 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
-    if (vehicle.sellerEmail === renterEmail) {
+    if (!vehicle.demoKey && vehicle.sellerEmail === renterEmail) {
       return NextResponse.json(
         { message: "Vous ne pouvez pas demander la location de votre annonce." },
         { status: 400 },
@@ -210,7 +219,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        message: "Votre demande a été envoyée au vendeur.",
+        message: "Votre demande a été envoyée à l’administration.",
         request: serializeRequest(rentalRequest.toObject(), renterEmail),
       },
       { status: 201 },
@@ -225,11 +234,16 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const sellerEmail = await getAuthenticatedUserEmail();
-  if (!sellerEmail) {
+  const access = await getAdminAccess();
+  if (!access.ok) {
     return NextResponse.json(
-      { message: "Authentification requise." },
-      { status: 401 },
+      {
+        message:
+          access.error === "unauthenticated"
+            ? "Authentification requise."
+            : "Seule l’administration peut traiter les demandes.",
+      },
+      { status: access.error === "unauthenticated" ? 401 : 403 },
     );
   }
 
@@ -262,11 +276,12 @@ export async function PATCH(request: Request) {
     );
   }
 
+  let reservedVehicleId: mongoose.Types.ObjectId | null = null;
+  let reservedRequestId: mongoose.Types.ObjectId | null = null;
   try {
     await connectDB();
     const rentalRequest = await RentalRequest.findOne({
       _id: id,
-      sellerEmail,
     });
     if (!rentalRequest) {
       return NextResponse.json(
@@ -299,7 +314,6 @@ export async function PATCH(request: Request) {
       const reservation = await Vehicle.findOneAndUpdate(
         {
           _id: rentalRequest.vehicleId,
-          sellerEmail,
           moderationStatus: { $nin: ["hidden", "pending"] },
           listingType: { $in: ["rent", "sale_and_rent"] },
           year: { $gte: getMinimumRentalYear() },
@@ -327,7 +341,6 @@ export async function PATCH(request: Request) {
       if (!reservation) {
         const vehicle = await Vehicle.findOne({
           _id: rentalRequest.vehicleId,
-          sellerEmail,
         })
           .select("year listingType moderationStatus")
           .lean();
@@ -351,11 +364,13 @@ export async function PATCH(request: Request) {
           { status: 409 },
         );
       }
+      reservedVehicleId = rentalRequest.vehicleId;
+      reservedRequestId = rentalRequest._id;
     }
 
     const updatedRequest = await RentalRequest.findOneAndUpdate(
-      { _id: rentalRequest._id, sellerEmail, status: "pending" },
-      { $set: { status } },
+      { _id: rentalRequest._id, status: "pending" },
+      { $set: { status, etat: status === "confirmed" ? 1 : 0 } },
       { new: true, runValidators: true },
     );
     if (!updatedRequest) {
@@ -365,6 +380,8 @@ export async function PATCH(request: Request) {
           { _id: rentalRequest.vehicleId },
           { $pull: { rentalReservations: { bookingId: rentalRequest._id } } },
         );
+        reservedVehicleId = null;
+        reservedRequestId = null;
       }
       return NextResponse.json(
         { message: "Cette demande a déjà été traitée." },
@@ -372,6 +389,8 @@ export async function PATCH(request: Request) {
       );
     }
 
+    reservedVehicleId = null;
+    reservedRequestId = null;
     if (status === "rejected") {
       await Vehicle.updateOne(
         { _id: rentalRequest.vehicleId },
@@ -384,9 +403,19 @@ export async function PATCH(request: Request) {
         status === "confirmed"
           ? "La location a été confirmée."
           : "La demande a été refusée.",
-      request: serializeRequest(updatedRequest.toObject(), sellerEmail),
+      request: serializeRequest(updatedRequest.toObject(), access.email),
     });
   } catch (error) {
+    if (reservedVehicleId && reservedRequestId) {
+      try {
+        await Vehicle.updateOne(
+          { _id: reservedVehicleId },
+          { $pull: { rentalReservations: { bookingId: reservedRequestId } } },
+        );
+      } catch (rollbackError) {
+        console.error("Rental reservation rollback error:", rollbackError);
+      }
+    }
     console.error("Rental request decision error:", error);
     return NextResponse.json(
       { message: "Impossible de traiter cette demande de location." },

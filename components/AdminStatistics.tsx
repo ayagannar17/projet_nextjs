@@ -20,6 +20,18 @@ type DashboardStatistics = {
     newLast30Days: number;
     averageVisiblePrice: number | null;
     topMakes: { make: string; count: number }[];
+    topSaleRequests: {
+      vehicleId: string;
+      make: string;
+      model: string;
+      count: number;
+    }[];
+    topRentalRequests: {
+      vehicleId: string;
+      make: string;
+      model: string;
+      count: number;
+    }[];
   };
   complaints: {
     total: number;
@@ -53,6 +65,57 @@ function MetricCard({
       </p>
       <p className="mt-2 text-xs leading-5 text-[#7a8780]">{detail}</p>
     </article>
+  );
+}
+
+function DemandChart({
+  title,
+  description,
+  items,
+}: {
+  title: string;
+  description: string;
+  items: DashboardStatistics["vehicles"]["topSaleRequests"];
+}) {
+  const maximum = items[0]?.count ?? 1;
+  return (
+    <section className="rounded-2xl border border-[#e7ebe7] bg-white p-5 sm:p-6">
+      <h2 className="font-semibold text-[#17231f]">{title}</h2>
+      <p className="mt-1 text-sm text-[#66736d]">{description}</p>
+      {items.length === 0 ? (
+        <p className="mt-5 rounded-xl bg-[#f7f8f6] p-4 text-sm text-[#66736d]">
+          Aucune demande pour le moment.
+        </p>
+      ) : (
+        <ul className="mt-5 space-y-4">
+          {items.map((item) => {
+            const percentage = Math.max(
+              8,
+              Math.round((item.count / maximum) * 100),
+            );
+            return (
+              <li key={item.vehicleId}>
+                <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                  <span className="font-medium text-[#394740]">
+                    {item.make} {item.model}
+                  </span>
+                  <span className="shrink-0 text-[#66736d]">
+                    {formatNumber(item.count)}{" "}
+                    {item.count === 1 ? "demande" : "demandes"}
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-[#edf0ed]">
+                  <div
+                    className="h-full rounded-full bg-brand"
+                    style={{ width: `${percentage}%` }}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -128,6 +191,12 @@ export default function AdminStatistics() {
             className="inline-flex h-11 items-center rounded-xl border border-[#dce3dc] bg-white px-4 text-sm font-semibold text-[#965d72] transition hover:bg-[#f1f5f0]"
           >
             Annonces
+          </Link>
+          <Link
+            href="/admin/demandes"
+            className="inline-flex h-11 items-center rounded-xl border border-[#dce3dc] bg-white px-4 text-sm font-semibold text-[#965d72] transition hover:bg-[#f1f5f0]"
+          >
+            Demandes
           </Link>
           <Link
             href="/admin/reclamations"
@@ -281,6 +350,19 @@ export default function AdminStatistics() {
                 </p>
               </div>
             </section>
+          </div>
+
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <DemandChart
+              title="Véhicules les plus demandés à l’achat"
+              description="Nombre de demandes d’achat envoyées"
+              items={statistics.vehicles.topSaleRequests}
+            />
+            <DemandChart
+              title="Véhicules les plus demandés à la location"
+              description="Nombre de demandes de location envoyées"
+              items={statistics.vehicles.topRentalRequests}
+            />
           </div>
         </>
       ) : (

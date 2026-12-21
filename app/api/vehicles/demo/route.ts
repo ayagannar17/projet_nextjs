@@ -40,7 +40,9 @@ export async function POST() {
         },
       ],
     })
-      .select("_id demoKey rentalReservations description")
+      .select(
+        "_id demoKey rentalReservations description soldByPurchaseRequestId",
+      )
       .sort({ createdAt: 1, _id: 1 })
       .lean();
 
@@ -52,7 +54,11 @@ export async function POST() {
       : [];
     const protectedIds = new Set([
       ...existingDemoVehicles
-        .filter((vehicle) => (vehicle.rentalReservations?.length ?? 0) > 0)
+        .filter(
+          (vehicle) =>
+            (vehicle.rentalReservations?.length ?? 0) > 0 ||
+            Boolean(vehicle.soldByPurchaseRequestId),
+        )
         .map((vehicle) => vehicle._id.toString()),
       ...vehiclesWithRentalRequests.map((vehicleId) => vehicleId.toString()),
     ]);
@@ -63,12 +69,16 @@ export async function POST() {
         (vehicle) =>
           protectedIds.has(vehicle._id.toString()) &&
           currentDemoKeys.includes(vehicle.demoKey) &&
+          !vehicle.soldByPurchaseRequestId &&
           isLegacyMarked(vehicle.description),
       )
       .map(({ _id }) => _id);
     if (protectedMarkedCurrentIds.length > 0) {
       await Vehicle.updateMany(
-        { _id: { $in: protectedMarkedCurrentIds } },
+        {
+          _id: { $in: protectedMarkedCurrentIds },
+          soldByPurchaseRequestId: { $exists: false },
+        },
         { $set: { moderationStatus: "hidden" }, $unset: { demoKey: 1 } },
       );
     }
@@ -78,7 +88,8 @@ export async function POST() {
           (vehicle) =>
             protectedIds.has(vehicle._id.toString()) &&
             currentDemoKeys.includes(vehicle.demoKey) &&
-            !isLegacyMarked(vehicle.description),
+            (Boolean(vehicle.soldByPurchaseRequestId) ||
+              !isLegacyMarked(vehicle.description)),
         )
         .map((vehicle) => vehicle.demoKey),
     );
@@ -111,7 +122,11 @@ export async function POST() {
       .map(({ demoKey }) => demoKey);
     if (saleOnlyDemoKeys.length > 0) {
       await Vehicle.updateMany(
-        { sellerEmail, demoKey: { $in: saleOnlyDemoKeys } },
+        {
+          sellerEmail,
+          demoKey: { $in: saleOnlyDemoKeys },
+          soldByPurchaseRequestId: { $exists: false },
+        },
         { $set: { listingType: "sale", dailyRentalPrice: null } },
       );
     }
@@ -139,7 +154,7 @@ export async function POST() {
     const installedCount = vehicles.length;
     const message =
       protectedCount > 0
-        ? `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées. ${installedCount} annonces récentes installées. ${protectedCount} annonce(s) liées à un historique de location ont été conservées; les anciennes sont masquées.`
+        ? `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées. ${installedCount} annonces récentes installées. ${protectedCount} annonce(s) avec réservation ou vente approuvée ont été conservées; les anciennes sont masquées.`
         : `${deleteResult.deletedCount} anciennes annonces d’exemple supprimées et ${installedCount} annonces récentes installées.`;
 
     return NextResponse.json(

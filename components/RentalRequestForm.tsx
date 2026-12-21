@@ -7,6 +7,8 @@ type RentalRequestFormProps = {
   dailyRentalPrice: number;
   isAuthenticated: boolean;
   isSeller: boolean;
+  isSold: boolean;
+  unavailableRanges: { startDate: string; endDate: string }[];
 };
 
 const formatNumber = (value: number) =>
@@ -33,11 +35,23 @@ function getNightCount(startDate: string, endDate: string) {
   return Number.isInteger(nights) && nights > 0 ? nights : 0;
 }
 
+function overlapsUnavailableRange(
+  startDate: string,
+  endDate: string,
+  unavailableRanges: { startDate: string; endDate: string }[],
+) {
+  return unavailableRanges.some(
+    (range) => range.startDate < endDate && range.endDate > startDate,
+  );
+}
+
 export default function RentalRequestForm({
   vehicleId,
   dailyRentalPrice,
   isAuthenticated,
   isSeller,
+  isSold,
+  unavailableRanges,
 }: RentalRequestFormProps) {
   const today = getLocalDateString(new Date());
   const [startDate, setStartDate] = useState("");
@@ -47,6 +61,11 @@ export default function RentalRequestForm({
   const [notice, setNotice] = useState<string | null>(null);
   const nights = getNightCount(startDate, endDate);
   const total = nights * dailyRentalPrice;
+  const datesUnavailable = overlapsUnavailableRange(
+    startDate,
+    endDate,
+    unavailableRanges,
+  );
   const minimumEndDate = startDate ? getNextDate(startDate) : today;
 
   const submitRequest = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -55,6 +74,10 @@ export default function RentalRequestForm({
     setNotice(null);
     if (!nights) {
       setError("Choisissez une date de départ et une date de retour valides.");
+      return;
+    }
+    if (datesUnavailable) {
+      setError("Cette période contient des dates déjà réservées.");
       return;
     }
 
@@ -69,7 +92,9 @@ export default function RentalRequestForm({
       if (!response.ok) {
         throw new Error(result.message || "Impossible d’envoyer la demande.");
       }
-      setNotice(result.message || "Votre demande a été envoyée au vendeur.");
+      setNotice(
+        result.message || "Votre demande a été envoyée à l’administration.",
+      );
       setStartDate("");
       setEndDate("");
     } catch (requestError) {
@@ -84,13 +109,44 @@ export default function RentalRequestForm({
   };
 
   return (
-    <section className="mt-6 border-t border-[#edf0ed] pt-5">
+    <section
+      id="demande-location"
+      className="mt-6 border-t border-[#edf0ed] pt-5"
+    >
       <h3 className="font-semibold text-[#17231f]">Demander cette voiture</h3>
       <p className="mt-1 text-sm text-[#66736d]">
         {formatNumber(dailyRentalPrice)} TND par jour. Le jour du retour n’est
-        pas facturé; le vendeur doit confirmer la demande.
+        pas facturé; l’administration doit confirmer la demande.
       </p>
-      {isSeller ? (
+      {unavailableRanges.length > 0 && (
+        <div className="mt-3 rounded-xl bg-[#f7f8f6] p-3 text-xs text-[#66736d]">
+          <p className="font-semibold text-[#394740]">
+            Périodes déjà réservées
+          </p>
+          <ul className="mt-1 space-y-1">
+            {unavailableRanges.map((range) => (
+              <li key={`${range.startDate}-${range.endDate}`}>
+                Du {range.startDate} au {range.endDate}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {isSold ? (
+        <>
+          <p className="mt-3 rounded-xl bg-[#f7f8f6] p-3 text-sm text-[#66736d]">
+            Ce véhicule a été vendu. L’annonce reste visible, mais les demandes
+            sont désactivées.
+          </p>
+          <button
+            type="button"
+            disabled
+            className="mt-3 inline-flex h-11 items-center justify-center rounded-xl bg-[#eef1ee] px-4 text-sm font-semibold text-[#66736d]"
+          >
+            Demande de location désactivée
+          </button>
+        </>
+      ) : isSeller ? (
         <p className="mt-3 rounded-xl bg-[#f7f8f6] p-3 text-sm text-[#66736d]">
           Vous gérez cette annonce. Les demandes reçues apparaîtront dans Mes
           locations.
@@ -114,6 +170,7 @@ export default function RentalRequestForm({
                 value={startDate}
                 onChange={(event) => {
                   setStartDate(event.target.value);
+                  setError(null);
                   if (endDate && event.target.value >= endDate) {
                     setEndDate("");
                   }
@@ -128,7 +185,10 @@ export default function RentalRequestForm({
                 required
                 min={minimumEndDate}
                 value={endDate}
-                onChange={(event) => setEndDate(event.target.value)}
+                onChange={(event) => {
+                  setEndDate(event.target.value);
+                  setError(null);
+                }}
                 className="mt-1.5 h-11 w-full rounded-xl border border-[#dce3dc] bg-[#fbfcfa] px-3.5 text-sm text-[#17231f] outline-none focus:border-[#9e5e73] focus:ring-2 focus:ring-[#9e5e73]/15"
               />
             </label>
@@ -140,6 +200,12 @@ export default function RentalRequestForm({
               <strong className="text-[#965d72]">
                 {formatNumber(total)} TND
               </strong>
+            </p>
+          )}
+          {datesUnavailable && (
+            <p role="alert" className="text-sm text-red-700">
+              Cette période contient des dates déjà réservées. Choisissez
+              d’autres dates.
             </p>
           )}
           {error && (
@@ -154,7 +220,7 @@ export default function RentalRequestForm({
           )}
           <button
             type="submit"
-            disabled={submitting || !nights}
+            disabled={submitting || !nights || datesUnavailable}
             className="inline-flex h-11 items-center justify-center rounded-xl bg-[#965d72] px-4 text-sm font-semibold text-white transition hover:bg-[#754354] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? "Envoi..." : "Envoyer la demande"}

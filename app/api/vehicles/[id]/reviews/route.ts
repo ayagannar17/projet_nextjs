@@ -3,12 +3,30 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import connectDB from "@/lib/db";
+import PurchaseRequest from "@/models/PurchaseRequest";
 import Review from "@/models/Review";
+import RentalRequest from "@/models/RentalRequest";
 import Vehicle from "@/models/Vehicle";
 
 export const runtime = "nodejs";
 
 type RouteContext = { params: Promise<{ id: string }> };
+
+async function canReviewVehicle(vehicleId: string, userEmail: string) {
+  const [acceptedPurchase, confirmedRental] = await Promise.all([
+    PurchaseRequest.exists({
+      vehicleId,
+      buyerEmail: userEmail,
+      status: "accepted",
+    }),
+    RentalRequest.exists({
+      vehicleId,
+      renterEmail: userEmail,
+      status: "confirmed",
+    }),
+  ]);
+  return Boolean(acceptedPurchase || confirmedRental);
+}
 
 export async function GET(_request: Request, context: RouteContext) {
   const { id } = await context.params;
@@ -24,16 +42,33 @@ export async function GET(_request: Request, context: RouteContext) {
 
   try {
     await connectDB();
-    const vehicleExists = await Vehicle.exists({
-      _id: id,
-      moderationStatus: { $nin: ["hidden", "pending"] },
-    });
-    if (!vehicleExists) {
+    const [vehicle, hasApprovedTransaction] = await Promise.all([
+      Vehicle.findById(id).select("sellerEmail demoKey moderationStatus").lean(),
+      userEmail ? canReviewVehicle(id, userEmail) : Promise.resolve(false),
+    ]);
+    if (!vehicle) {
       return NextResponse.json(
         { message: "Véhicule introuvable." },
         { status: 404 },
       );
     }
+    const isVisible =
+      vehicle.moderationStatus !== "hidden" &&
+      vehicle.moderationStatus !== "pending";
+    if (!isVisible && !hasApprovedTransaction) {
+      return NextResponse.json(
+        { message: "Véhicule introuvable." },
+        { status: 404 },
+      );
+    }
+    const isSeller = Boolean(
+      userEmail &&
+        !vehicle.demoKey &&
+        vehicle.sellerEmail.toLowerCase() === userEmail,
+    );
+    const canReview = Boolean(
+      userEmail && !isSeller && hasApprovedTransaction,
+    );
 
     const reviews = await Review.find({ vehicleId: id })
       .select("-__v")
@@ -51,6 +86,7 @@ export async function GET(_request: Request, context: RouteContext) {
     return NextResponse.json({
       averageRating,
       total,
+      canReview,
       reviews: reviews.map(
         ({ _id, userEmail: reviewerEmail, ...review }) => ({
           ...review,
@@ -130,12 +166,12 @@ export async function POST(request: Request, context: RouteContext) {
 
   try {
     await connectDB();
-    const vehicle = await Vehicle.findOne({
-      _id: id,
-      moderationStatus: { $nin: ["hidden", "pending"] },
-    })
-      .select("sellerEmail")
-      .lean();
+    const [vehicle, hasApprovedTransaction] = await Promise.all([
+      Vehicle.findById(id)
+        .select("sellerEmail demoKey moderationStatus")
+        .lean(),
+      canReviewVehicle(id, userEmail),
+    ]);
 
     if (!vehicle) {
       return NextResponse.json(
@@ -143,9 +179,27 @@ export async function POST(request: Request, context: RouteContext) {
         { status: 404 },
       );
     }
-    if (vehicle.sellerEmail.toLowerCase() === userEmail) {
+    const isVisible =
+      vehicle.moderationStatus !== "hidden" &&
+      vehicle.moderationStatus !== "pending";
+    if (!isVisible && !hasApprovedTransaction) {
+      return NextResponse.json(
+        { message: "Véhicule introuvable." },
+        { status: 404 },
+      );
+    }
+    if (!vehicle.demoKey && vehicle.sellerEmail.toLowerCase() === userEmail) {
       return NextResponse.json(
         { message: "Vous ne pouvez pas noter votre propre annonce." },
+        { status: 403 },
+      );
+    }
+    if (!hasApprovedTransaction) {
+      return NextResponse.json(
+        {
+          message:
+            "Vous pourrez publier un avis après l’acceptation de votre demande d’achat ou de location.",
+        },
         { status: 403 },
       );
     }
@@ -194,6 +248,15 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
   try {
     await connectDB();
+    if (!(await canReviewVehicle(id, userEmail))) {
+      return NextResponse.json(
+        {
+          message:
+            "Seul un acheteur ou locataire dont la demande a été acceptée peut gérer son avis.",
+        },
+        { status: 403 },
+      );
+    }
     const review = await Review.findOneAndDelete({ vehicleId: id, userEmail });
 
     if (!review) {

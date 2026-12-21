@@ -14,6 +14,7 @@ import FavoriteToggle from "@/components/FavoriteToggle";
 import CompareToggle from "@/components/CompareToggle";
 import ReviewSection from "@/components/ReviewSection";
 import RentalRequestForm from "@/components/RentalRequestForm";
+import PurchaseRequestForm from "@/components/PurchaseRequestForm";
 import { authOptions } from "@/lib/auth";
 import connectDB from "@/lib/db";
 import {
@@ -22,6 +23,8 @@ import {
 } from "@/lib/vehicle-validation";
 import { getServerSession } from "next-auth";
 import Favorite from "@/models/Favorite";
+import PurchaseRequest from "@/models/PurchaseRequest";
+import RentalRequest from "@/models/RentalRequest";
 import Vehicle from "@/models/Vehicle";
 import { getFuelLabel, getVehicleOfferLabel } from "@/lib/vehicle-presentation";
 
@@ -41,24 +44,53 @@ export default async function VehicleDetailsPage({
   }
 
   await connectDB();
-  const vehicle = await Vehicle.findOne({
+  const session = await getServerSession(authOptions);
+  const userEmail = session?.user?.email?.trim().toLowerCase();
+  let hasAcceptedPurchase = false;
+  let hasConfirmedRental = false;
+  let vehicle = await Vehicle.findOne({
     _id: id,
     moderationStatus: { $nin: ["hidden", "pending"] },
   })
     .select(
-      "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey createdAt sellerEmail",
+      "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey createdAt sellerEmail rentalReservations moderationStatus soldByPurchaseRequestId",
     )
     .lean();
+
+  if (!vehicle && userEmail) {
+    const [acceptedPurchase, confirmedRental] = await Promise.all([
+      PurchaseRequest.exists({
+        vehicleId: id,
+        buyerEmail: userEmail,
+        status: "accepted",
+      }),
+      RentalRequest.exists({
+        vehicleId: id,
+        renterEmail: userEmail,
+        status: "confirmed",
+      }),
+    ]);
+    hasAcceptedPurchase = Boolean(acceptedPurchase);
+    hasConfirmedRental = Boolean(confirmedRental);
+    if (hasAcceptedPurchase || hasConfirmedRental) {
+      vehicle = await Vehicle.findById(id)
+        .select(
+          "make model year mileage fuel transmission listingType price dailyRentalPrice location description imageUrl demoKey createdAt sellerEmail rentalReservations moderationStatus soldByPurchaseRequestId",
+        )
+        .lean();
+    }
+  }
 
   if (!vehicle) {
     notFound();
   }
-  const session = await getServerSession(authOptions);
-  const userEmail = session?.user?.email?.trim().toLowerCase();
   const { listingType, dailyRentalPrice } = getEffectiveVehicleOffer(vehicle);
   const salePrice = vehicle.price ?? null;
+  const isSold = Boolean(vehicle.soldByPurchaseRequestId);
   const isSeller = Boolean(
-    userEmail && vehicle.sellerEmail.toLowerCase() === userEmail,
+    userEmail &&
+      !vehicle.demoKey &&
+      vehicle.sellerEmail.toLowerCase() === userEmail,
   );
   const isFavorite = userEmail
     ? Boolean(
@@ -68,6 +100,12 @@ export default async function VehicleDetailsPage({
         }),
       )
     : false;
+  const unavailableRentalRanges = (vehicle.rentalReservations ?? []).map(
+    (reservation: { startDate: Date; endDate: Date }) => ({
+      startDate: reservation.startDate.toISOString().slice(0, 10),
+      endDate: reservation.endDate.toISOString().slice(0, 10),
+    }),
+  );
 
   const specifications = [
     { label: "Année", value: String(vehicle.year), Icon: CalendarDaysIcon },
@@ -160,6 +198,24 @@ export default async function VehicleDetailsPage({
                   la vente.
                 </p>
               )}
+              {hasConfirmedRental && vehicle.moderationStatus === "hidden" && (
+                <p
+                  role="status"
+                  className="mt-6 rounded-xl bg-[#f7e9ef] p-3 text-sm text-[#805064]"
+                >
+                  L’annonce a été désactivée après la vente. Vous pouvez encore
+                  laisser un avis sur votre location ci-dessous.
+                </p>
+              )}
+              {isSold && (
+                <p
+                  role="status"
+                  className="mt-6 rounded-xl bg-[#f7e9ef] p-3 text-sm text-[#805064]"
+                >
+                  Ce véhicule a été vendu. L’annonce reste visible, mais les
+                  demandes sont désactivées.
+                </p>
+              )}
 
               <div className="my-6 border-t border-[#edf0ed]" />
               <h2 className="text-lg font-semibold text-[#17231f]">
@@ -215,14 +271,39 @@ export default async function VehicleDetailsPage({
               Ajoutez ce véhicule à vos favoris, comparez-le ou consultez les
               retours de la communauté.
             </p>
-            {dailyRentalPrice !== null && dailyRentalPrice > 0 && (
-                <RentalRequestForm
-                  vehicleId={id}
-                  dailyRentalPrice={dailyRentalPrice}
-                  isAuthenticated={Boolean(userEmail)}
-                  isSeller={isSeller}
-                />
-              )}
+            {vehicle.moderationStatus !== "hidden" &&
+              listingType !== "rent" &&
+              salePrice !== null &&
+              salePrice > 0 &&
+              (!hasAcceptedPurchase || isSold) && (
+              <PurchaseRequestForm
+                vehicleId={id}
+                isAuthenticated={Boolean(userEmail)}
+                isSeller={isSeller}
+                isSold={isSold}
+              />
+            )}
+            {hasAcceptedPurchase && !isSold && (
+              <p
+                role="status"
+                className="mt-6 rounded-xl bg-[#f7e9ef] p-3 text-sm text-[#805064]"
+              >
+                Votre demande d’achat a été acceptée.
+                Vous pouvez laisser un avis ci-dessous.
+              </p>
+            )}
+            {vehicle.moderationStatus !== "hidden" &&
+              dailyRentalPrice !== null &&
+              dailyRentalPrice > 0 && (
+              <RentalRequestForm
+                vehicleId={id}
+                dailyRentalPrice={dailyRentalPrice}
+                isAuthenticated={Boolean(userEmail)}
+                isSeller={isSeller}
+                isSold={isSold}
+                unavailableRanges={unavailableRentalRanges}
+              />
+            )}
             <p className="mt-3 text-xs text-[#7a8780]">
               Publiée le{" "}
               {new Intl.DateTimeFormat("fr-FR").format(

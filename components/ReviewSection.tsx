@@ -18,16 +18,19 @@ type VehicleReview = {
 type ReviewData = {
   averageRating: number;
   total: number;
+  canReview: boolean;
   reviews: VehicleReview[];
 };
 
 function RatingStars({
   rating,
   interactive = false,
+  disabled = false,
   onChange,
 }: {
   rating: number;
   interactive?: boolean;
+  disabled?: boolean;
   onChange?: (rating: number) => void;
 }) {
   return (
@@ -38,7 +41,8 @@ function RatingStars({
             key={value}
             type="button"
             onClick={() => onChange?.(value)}
-            className="rounded p-0.5 focus:outline-none focus:ring-2 focus:ring-[#d6a64a]"
+            disabled={disabled}
+            className="rounded p-0.5 focus:outline-none focus:ring-2 focus:ring-[#d6a64a] disabled:cursor-not-allowed"
             aria-label={`${value} étoile${value > 1 ? "s" : ""}`}
             aria-pressed={rating === value}
           >
@@ -77,6 +81,7 @@ export default function ReviewSection({
   const [data, setData] = useState<ReviewData>({
     averageRating: 0,
     total: 0,
+    canReview: false,
     reviews: [],
   });
   const [loading, setLoading] = useState(true);
@@ -100,7 +105,11 @@ export default function ReviewSection({
             : "Impossible de charger les avis.",
         );
       }
-      if (!("reviews" in result) || !Array.isArray(result.reviews)) {
+      if (
+        !("reviews" in result) ||
+        !Array.isArray(result.reviews) ||
+        typeof result.canReview !== "boolean"
+      ) {
         throw new Error("La réponse des avis est invalide.");
       }
       setData(result);
@@ -190,7 +199,10 @@ export default function ReviewSection({
   };
 
   return (
-    <section className="rounded-3xl border border-[#e7ebe7] bg-white p-6 sm:p-8">
+    <section
+      id="avis"
+      className="rounded-3xl border border-[#e7ebe7] bg-white p-6 sm:p-8"
+    >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-[#9e5e73]">
@@ -302,13 +314,14 @@ export default function ReviewSection({
           ) : status === "unauthenticated" ? (
             <>
               <h3 className="font-semibold text-[#17231f]">
-                Partagez votre expérience
+                Laisser un avis
               </h3>
               <p className="mt-2 text-sm leading-6 text-[#66736d]">
-                Connectez-vous pour noter ce véhicule et laisser un commentaire.
+                Connectez-vous pour partager votre avis sur ce véhicule, même
+                sans l’avoir acheté ou loué.
               </p>
               <Link
-                href={`/login?callbackUrl=${encodeURIComponent(`/voitures/${vehicleId}`)}`}
+                href={`/login?callbackUrl=${encodeURIComponent(`/voitures/${vehicleId}#avis`)}`}
                 className="mt-4 inline-flex items-center rounded-xl bg-[#965d72] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#754354]"
               >
                 Se connecter
@@ -320,7 +333,9 @@ export default function ReviewSection({
                 {ownReview ? "Modifier votre avis" : "Laisser un avis"}
               </h3>
               <p className="mt-1 text-sm text-[#66736d]">
-                Une note et un commentaire (10 à 1 000 caractères).
+                {data.canReview
+                  ? "Votre avis sera visible par tous. Une note et un commentaire (10 à 1 000 caractères)."
+                  : "Le formulaire sera activé après l’acceptation de votre demande d’achat ou de location."}
               </p>
               <form onSubmit={handleSubmit} className="mt-4 space-y-4">
                 <div>
@@ -330,6 +345,7 @@ export default function ReviewSection({
                   <RatingStars
                     rating={rating}
                     interactive
+                    disabled={!data.canReview}
                     onChange={setRating}
                   />
                 </div>
@@ -342,7 +358,8 @@ export default function ReviewSection({
                     rows={4}
                     value={comment}
                     onChange={(event) => setComment(event.target.value)}
-                    className="mt-1.5 w-full resize-y rounded-xl border border-[#dce3dc] bg-white px-3.5 py-3 text-sm text-[#17231f] outline-none transition focus:border-[#9e5e73] focus:ring-2 focus:ring-[#9e5e73]/15"
+                    disabled={!data.canReview}
+                    className="mt-1.5 w-full resize-y rounded-xl border border-[#dce3dc] bg-white px-3.5 py-3 text-sm text-[#17231f] outline-none transition focus:border-[#9e5e73] focus:ring-2 focus:ring-[#9e5e73]/15 disabled:cursor-not-allowed disabled:bg-[#eef1ee] disabled:opacity-70"
                     placeholder="Qu’avez-vous pensé de ce véhicule ?"
                   />
                   <span className="mt-1 block text-right text-xs text-[#7a8780]">
@@ -351,7 +368,7 @@ export default function ReviewSection({
                 </label>
                 <button
                   type="submit"
-                  disabled={saving || status === "loading"}
+                  disabled={saving || status === "loading" || !data.canReview}
                   className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#965d72] px-4 text-sm font-semibold text-white transition hover:bg-[#754354] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {saving
@@ -364,7 +381,7 @@ export default function ReviewSection({
                   <button
                     type="button"
                     onClick={() => void handleDelete()}
-                    disabled={saving}
+                    disabled={saving || !data.canReview}
                     className="w-full rounded-xl px-4 py-2 text-sm font-medium text-[#a1463b] transition hover:bg-red-50 disabled:opacity-60"
                   >
                     Supprimer mon avis
